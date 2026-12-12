@@ -202,6 +202,170 @@
 
   var SVGNS = "http://www.w3.org/2000/svg";
 
+  
+var IMAGE_BASE = "https://flexeykindev.github.io/dbd-perk-randomizer";
+
+var PERK_ICONS = {};
+var ITEM_ICONS = {};
+var ADDON_ICONS = {};
+var OFFERING_ICONS = {};
+
+function normalizeName(name) {
+  return name.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function catalogImage(entry) {
+  return entry ? IMAGE_BASE + entry.icon : null;
+}
+
+function makePerkIcon(perk) {
+  var src = PERK_ICONS[normalizeName(perk[0])];
+
+  if (!src) {
+    var fallback = el("div", "icon");
+    var col = perk[2] % COLS;
+    var row = Math.floor(perk[2] / COLS);
+
+    fallback.style.backgroundPosition =
+      (col / (COLS - 1) * 100) + "% " +
+      (row / (ROWS - 1) * 100) + "%";
+
+    return fallback;
+  }
+
+  var img = el("img", "dbd-art perk-art");
+  img.src = src;
+  img.alt = perk[0];
+
+  img.onerror = function () {
+    var fallback = el("div", "icon");
+    var col = perk[2] % COLS;
+    var row = Math.floor(perk[2] / COLS);
+
+    fallback.style.backgroundPosition =
+      (col / (COLS - 1) * 100) + "% " +
+      (row / (ROWS - 1) * 100) + "%";
+
+    img.replaceWith(fallback);
+  };
+
+  return img;
+}
+
+function makeLoadoutIcon(src, name, fallbackIndex) {
+  if (!src) {
+    return fallbackIndex >= 0 ? sprite(fallbackIndex) : qIcon();
+  }
+
+  var img = el("img", "dbd-art loadout-art");
+  img.src = src;
+  img.alt = name;
+
+  img.onerror = function () {
+    if (fallbackIndex >= 0) {
+      img.replaceWith(sprite(fallbackIndex));
+    } else {
+      img.replaceWith(qIcon());
+    }
+  };
+
+  return img;
+}
+
+async function loadCatalogs() {
+  var base =
+    "https://raw.githubusercontent.com/flexeykindev/dbd-perk-randomizer/main/data/";
+
+  var files = [
+    "perks.json",
+    "items.json",
+    "addons.json",
+    "offerings.json"
+  ];
+
+  try {
+    var results = await Promise.all(
+      files.map(function (file) {
+        return fetch(base + file).then(function (response) {
+          if (!response.ok) throw new Error("No se pudo cargar " + file);
+          return response.json();
+        });
+      })
+    );
+
+    var perksData = results[0];
+    var itemsData = results[1];
+    var addonsData = results[2];
+    var offeringsData = results[3];
+
+    perksData
+      .filter(function (entry) {
+        return entry.role === "survivor";
+      })
+      .forEach(function (entry) {
+        PERK_ICONS[normalizeName(entry.name.en)] =
+          catalogImage(entry);
+      });
+
+    itemsData.forEach(function (entry) {
+      ITEM_ICONS[normalizeName(entry.name.en)] =
+        catalogImage(entry);
+    });
+
+    addonsData.forEach(function (entry) {
+      ADDON_ICONS[normalizeName(entry.name.en)] =
+        catalogImage(entry);
+    });
+
+    offeringsData.forEach(function (entry) {
+      OFFERING_ICONS[normalizeName(entry.name.en)] =
+        catalogImage(entry);
+    });
+
+    // Agregar las ofrendas nuevas sin repetir las que ya existen.
+    var existing = new Set(
+      OFFERINGS.map(function (offering) {
+        return normalizeName(offering[0]);
+      })
+    );
+
+    var categories = {
+      "Bonus Bloodpoints": "Puntos de sangre",
+      "Realm Selection": "Reino",
+      "Luck": "Suerte",
+      "Map Modifications": "Modificación del mapa",
+      "Memento Mori": "Memento Mori",
+      "Wards": "Protección",
+      "Shrouds": "Aparición"
+    };
+
+    offeringsData.forEach(function (entry) {
+      var key = normalizeName(entry.name.en);
+
+      if (!existing.has(key)) {
+        OFFERINGS.push([
+          entry.name.en,
+          -1,
+          categories[entry.category] || entry.category
+        ]);
+
+        existing.add(key);
+      }
+    });
+
+    console.log("Catálogos DBD cargados correctamente.");
+  } catch (error) {
+    console.warn(
+      "No se pudieron cargar los iconos nuevos. Se usarán los respaldos.",
+      error
+    );
+  }
+}
+
+
   function pick(arr, n) {
     var pool = arr.slice(), out = [];
     while (out.length < n && pool.length) {
