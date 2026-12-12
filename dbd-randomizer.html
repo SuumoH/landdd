@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build random Survivor</title>
+<meta name="claude:search" content="Generador de builds aleatorias para supervivientes de Dead by Daylight. Un botón sortea 4 perks con su ícono y personaje, un objeto, 2 accesorios (addons) y una ofrenda. Fondo negro con tarjetas grises. También llamado randomizer, loadout aleatorio o DBD random build.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: una columna sobre negro. Perks en cuadrados con ícono, objeto con ícono, accesorios en dos bloques, botón al final. Look único oscuro, como el boceto. */
+  :root {
+    --bg: #000000;
+    --card: #222222;
+    --card-hover: #2c2c2c;
+    --fg: #f2f2f2;
+    --muted: #a8a8a8;
+    --focus: #ffffff;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.4;
+    padding-block: 20px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .perk { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
+  .tile {
+    background: var(--card);
+    border-radius: 14px;
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+  .tile .q { width: 22px; height: 22px; color: var(--fg); opacity: 0.85; }
+  .icon {
+    width: 74%;
+    aspect-ratio: 1;
+    background-image: url("assets/dbd-perks.webp");
+    background-repeat: no-repeat;
+    background-size: calc(14 * 100%) calc(13 * 100%);
+  }
+  .perk-name { font-size: 0.95rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+  .perk-owner { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+  .caption { font-size: 0.85rem; color: var(--fg); }
+  .item-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .item-icon {
+    flex: none;
+    width: 76px; height: 76px;
+    background: var(--card);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .item-icon svg { width: 26px; height: 26px; color: var(--fg); opacity: 0.85; }
+  .item-text { min-width: 0; }
+  .item-title { margin: 0 0 4px; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+  .item-sub { margin: 0; font-size: 0.9rem; color: var(--fg); }
+  .addons { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .addon {
+    background: var(--card);
+    border-radius: 12px;
+    min-height: 58px;
+    padding: 10px 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    text-align: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .addon .q { width: 18px; height: 18px; opacity: 0.85; }
+  .addon-name { font-weight: 600; }
+  .sp {
+    background-image: url("assets/dbd-items.webp");
+    background-repeat: no-repeat;
+    background-size: calc(12 * 100%) calc(12 * 100%);
+    aspect-ratio: 1;
+  }
+  .item-icon .sp { width: 86%; }
+  .addon .sp { width: 56px; }
+  #roll {
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: var(--card);
+    border: 0;
+    border-radius: 12px;
+    min-height: 54px;
+    width: 100%;
+    cursor: pointer;
+  }
+  #roll:hover { background: var(--card-hover); }
+  #roll:active { transform: translateY(1px); }
+  #roll:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .pop { animation: pop 0.25s ease both; }
+  @keyframes pop { from { opacity: 0.25; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ico-q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+    </symbol>
+    <symbol id="ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3.3 7.5 8.7 5 8.7-5"/><path d="M12 22V12.5"/>
+    </symbol>
+  </defs>
+</svg>
+
+</head>
+<body>
+<main>
+  <section aria-labelledby="h-perks">
+    <h2 id="h-perks">Perks</h2>
+    <div class="perks" id="perks"></div>
+  </section>
+
+  <section aria-labelledby="h-item">
+    <h2 id="h-item">Objeto</h2>
+    <div class="item-row">
+      <div class="item-icon" id="item-icon"><svg><use href="#ico-box"/></svg></div>
+      <div class="item-text">
+        <p class="item-title" id="item-title">Objeto aleatorio</p>
+        <p class="item-sub" id="item-sub">Botiquín, linterna, llave, mapa, caja de herramientas...</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-addons">
+    <h2 id="h-addons">Accesorios</h2>
+    <div class="addons" id="addons"></div>
+  </section>
+
+  <section aria-labelledby="h-offering">
+    <h2 id="h-offering">Ofrenda</h2>
+    <div class="item-row">
+      <div class="item-icon" id="off-icon"><svg><use href="#ico-box"/></svg></div>
+      <div class="item-text">
+        <p class="item-title" id="off-title">Ofrenda aleatoria</p>
+        <p class="item-sub" id="off-sub">Puntos de sangre, reino, suerte, niebla, cofres...</p>
+      </div>
+    </div>
+  </section>
+
+  <button id="roll" type="button">Generar random</button>
+</main>
+
+<script>
+  var COLS = 14, ROWS = 13;
+  /* [nombre, personaje, posición del ícono en perks.webp] */
+  var PERKS = [["A Place For Us","Kwon Tae-young",0],["Ace in the Hole","Ace Visconti",1],["Adrenaline","Meg Thomas",2],["Aftercare","Jeff Johansen",3],["Alert","Feng Min",4],["Any Means Necessary","Yui Kimura",5],["Apocalyptic Ingenuity","Rick Grimes",6],["Appraisal","Élodie Rakoto",7],["Autodidact","Adam Francis",8],["Babysitter","Steve Harrington",9],["Background Player","Renato Lyra",10],["Bada Bada Boom","Dustin Henderson",11],["Balanced Landing","Nea Karlsson",12],["Bardic Inspiration","The Troupe",13],["Best Gift Ever","Sienna Shaw",14],["Better than New","Rebecca Chambers",15],["Better Together","Nancy Wheeler",16],["Bite the Bullet","Leon Scott Kennedy",17],["Blast Mine","Jill Valentine",18],["Blood Pact","Cheryl Mason",19],["Blood Rush","Renato Lyra",20],["Boil Over","Kate Denson",21],["Bond","Dwight Fairfield",22],["Boon: Circle of Healing","Mikaela Reid",23],["Boon: Dark Theory","Yoichi Asakawa",24],["Boon: Exponential","Jonah Vasquez",25],["Boon: Illumination","Alan Wake",26],["Boon: Shadow Step","Mikaela Reid",27],["Boon: Steadfast","Aurora Stardotter",28],["Borrowed Time","Bill Overbeck",29],["Botany Knowledge","Claudette Morel",30],["Bound by Obsession","General",31],["Breakdown","Jeff Johansen",32],["Breakout","Yui Kimura",33],["Buckle Up","Ash Williams",34],["Built to Last","Felix Richter",35],["Calm Spirit","Jake Park",36],["Camaraderie","Steve Harrington",37],["Champion of Light","Alan Wake",38],["Change of Plan","Dustin Henderson",39],["Chemical Trap","Ellen Ripley",40],["Clairvoyance","Mikaela Reid",41],["Clean Break","Taurie Cain",42],["Come and Get Me!","Rick Grimes",43],["Conviction","Michonne Grimes",44],["Corrective Action","Jonah Vasquez",45],["Counterforce","Jill Valentine",46],["Cross-Examination","Shane Wiigwaas",47],["Cut Loose","Thalita Lyra",48],["Dance With Me","Kate Denson",49],["Dark Sense","General",50],["Dead Hard","David King",51],["Deadline","Alan Wake",52],["Deception","Élodie Rakoto",53],["Decisive Strike","Laurie Strode",54],["Deliverance","Adam Francis",55],["Desperate Measures","Felix Richter",56],["Detective's Hunch","David Tapp",57],["Distortion","Jeff Johansen",58],["Diversion","Adam Francis",59],["Do No Harm","Orela Rose",60],["Down to the Last","General",61],["Dramaturgy","Nicolas Cage",62],["Duty of Care","Orela Rose",63],["Déjà Vu","General",64],["Empathic Connection","Yoichi Asakawa",65],["Empathy","Claudette Morel",66],["Extrasensory Perception","Eleven",67],["Exultation","Trevor Belmont",68],["Eyes of Belmont","Trevor Belmont",69],["Fast Track","Lee Yun-jin",70],["Finesse","Lara Croft",71],["Five Moves Ahead","Kwon Tae-young",72],["Fixated","Nancy Wheeler",73],["Flashbang","Leon Scott Kennedy",74],["Flip-Flop","Ash Williams",75],["Flow State","Kwon Tae-young",76],["Fogwise","Vittorio Toscano",77],["For the People","Zarina Kassir",78],["Friendly Competition","Thalita Lyra",79],["Fruits of Your Labor","Aurora Stardotter",80],["Ghost Notes","Vee Boonyasak",81],["Hardened","Lara Croft",82],["Head On","Jane Romero",83],["Hope","General",84],["Hyperfocus","Rebecca Chambers",85],["Inner Focus","Haddie Kaur",86],["Inner Strength","Nancy Wheeler",87],["Invocation: Treacherous Crows","Taurie Cain",88],["Invocation: Weaving Spiders","Sable Ward",89],["Iron Will","Jake Park",90],["Kindred","General",91],["Last Stand","Michonne Grimes",92],["Leader","Dwight Fairfield",93],["Left Behind","Bill Overbeck",94],["Lend a Hand","Shane Wiigwaas",95],["Light-Footed","Ellen Ripley",96],["Lightweight","General",97],["Lithe","Feng Min",98],["Low Profile","Ada Wong",99],["Lucky Break","Yui Kimura",100],["Lucky Star","Ellen Ripley",101],["Made for This","Gabriel Soma",102],["Mettle of Man","Ash Williams",103],["Mirrored Illusion","The Troupe",104],["Moment of Glory","Trevor Belmont",105],["No Mither","David King",106],["No One Left Behind","General",107],["Object of Obsession","Laurie Strode",108],["Off the Record","Zarina Kassir",109],["One-Two-Three-Four!","Vee Boonyasak",110],["Open-Handed","Ace Visconti",111],["Overcome","Jonah Vasquez",112],["Overzealous","Haddie Kaur",113],["Parental Guidance","Yoichi Asakawa",114],["Pharmacy","Quentin Smith",115],["Plot Twist","Nicolas Cage",116],["Plunderer's Instinct","General",117],["Poised","Jane Romero",118],["Potential Energy","Vittorio Toscano",119],["Power Struggle","Élodie Rakoto",120],["Premonition","General",121],["Prove Thyself","Dwight Fairfield",122],["Quick & Quiet","Meg Thomas",123],["Quick Gambit","Vittorio Toscano",124],["Rapid Response","Orela Rose",125],["Reactive Healing","Ada Wong",126],["Reassurance","Rebecca Chambers",127],["Red Herring","Zarina Kassir",128],["Repressed Alliance","Cheryl Mason",129],["Residual Manifest","Haddie Kaur",130],["Resilience","General",131],["Resurgence","Jill Valentine",132],["Road Life","Vee Boonyasak",133],["Rookie Spirit","Leon Scott Kennedy",134],["Saboteur","Jake Park",135],["Salvation's Cry","Aurora Stardotter",136],["Scavenger","Gabriel Soma",137],["Scene Partner","Nicolas Cage",138],["Second Wind","Steve Harrington",139],["Self-Care","Claudette Morel",140],["Self-Preservation","Lee Yun-jin",141],["Shared Trauma","Sienna Shaw",142],["Shoulder the Burden","Taurie Cain",143],["Slippery Meat","General",144],["Small Game","General",145],["Smash Hit","Lee Yun-jin",146],["Sole Survivor","Laurie Strode",147],["Solidarity","Jane Romero",148],["Soul Guard","Cheryl Mason",149],["Specialist","Lara Croft",150],["Spine Chill","General",151],["Sprint Burst","Meg Thomas",152],["Stake Out","David Tapp",153],["Still Sight","The Troupe",154],["Streetwise","Nea Karlsson",155],["Strength in Shadows","Sable Ward",156],["Teamwork: Collective Stealth","Renato Lyra",157],["Teamwork: Full Circuit","Dustin Henderson",158],["Teamwork: Power of Two","Thalita Lyra",159],["Teamwork: Soft-Spoken","Eleven",160],["Teamwork: Throw Down","Michonne Grimes",161],["Teamwork: Toughen Up","Rick Grimes",162],["Technician","Feng Min",163],["Tenacity","David Tapp",164],["This Is Not Happening","General",165],["Troubleshooter","Gabriel Soma",166],["Unbreakable","Bill Overbeck",167],["Up the Ante","Ace Visconti",168],["Urban Evasion","Nea Karlsson",169],["Valkyrie's Rage","Sienna Shaw",170],["Vigil","Quentin Smith",171],["Visionary","Felix Richter",172],["Wake Up!","Quentin Smith",173],["We See You","Eleven",174],["We'll Make It","General",175],["We're Gonna Live Forever","David King",176],["Wicked","Sable Ward",177],["Wide Open Throttle","Shane Wiigwaas",178],["Will to Live","General",179],["Windows of Opportunity","Kate Denson",180],["Wiretap","Ada Wong",181]];
+
+  var ICOLS = 12, IROWS = 12;
+  /* [nombre, posición del ícono en icons.webp] */
+  var ITEMS = [{"tipo":"Botiquín","items":[["Ranger Med-Kit",0],["Emergency Med-Kit",1],["First Aid Kit",2],["Camping Aid Kit",3]],"addons":[["Anti-Exhaustion Syringe",4],["Gel Dressings",5],["Abdominal Dressing",6],["Styptic Agent",7],["Gauze Roll",8],["Surgical Suture",9],["Medical Scissors",10],["Needle & Thread",11],["Self Adherent Wrap",12],["Sponge",13],["Bandages",14],["Butterfly Tape",15],["Rubber Gloves",16]]},{"tipo":"Caja de herramientas","items":[["Alex's Toolbox",17],["Engineer's Toolbox",18],["Commodious Toolbox",19],["Mechanic's Toolbox",20],["Toolbox",21],["Worn-Out Tools",22]],"addons":[["Brand New Part",23],["Grip Wrench",24],["Hacksaw",25],["Cutting Wire",26],["Protective Gloves",27],["Socket Swivels",28],["Spring Clamp",29],["Wire Spool",30],["Clean Rag",31],["Instructions",32],["Scraps",33]]},{"tipo":"Linterna","items":[["Utility Flashlight",34],["Sport Flashlight",35],["Flashlight",36]],"addons":[["Odd Bulb",37],["High-End Sapphire Lens",38],["Intense Halogen",39],["Long Life Battery",40],["Focus Lens",41],["Heavy Duty Battery",42],["Low Amp Filament",43],["Rubber Grip",44],["TIR Optic",45],["Battery",46],["Leather Grip",47],["Power Bulb",48],["Wide Lens",49]]},{"tipo":"Mapa","items":[["Annotated Map",50],["Scribbled Map",51],["Cryptic Map",52]],"addons":[["Crimson Stamp",53],["Sharpened Flint",54],["Battered Tape",55],["Gnarled Compass",56],["Glowing Ink",57]]},{"tipo":"Llave","items":[["Skeleton Key",58],["Dull Key",59],["Broken Key",60]],"addons":[["Blood Amber",61],["Unique Wedding Ring",62],["Braided Bauble",63],["Shrill Whistle",64],["Friendship Charm",65]]},{"tipo":"Frasco de niebla","items":[["Vigo's Fog Vial",66],["Artisan's Fog Vial",67],["Apprentice's Fog Vial",68]],"addons":[["Potent Extract",69],["Mushroom Formula",70],["Oily Sap",71],["Reactive Compound",72],["Volcanic Stone",73]]}];
+  /* [nombre, posición del ícono, tipo] */
+  var OFFERINGS = [["Bloody Party Streamers",74,"Puntos de sangre"],["Bound Envelope",75,"Puntos de sangre"],["Fragrant Bog Laurel",76,"Puntos de sangre"],["Fragrant Crispleaf Amaranth",77,"Puntos de sangre"],["Fragrant Primrose Blossom",78,"Puntos de sangre"],["Fragrant Sweet William",79,"Puntos de sangre"],["Escape! Cake",80,"Puntos de sangre"],["Fresh Bog Laurel",81,"Puntos de sangre"],["Fresh Crispleaf Amaranth",82,"Puntos de sangre"],["Fresh Primrose Blossom",83,"Puntos de sangre"],["Fresh Sweet William",84,"Puntos de sangre"],["Sealed Envelope",85,"Puntos de sangre"],["Bog Laurel Sachet",86,"Puntos de sangre"],["Crispleaf Amaranth Sachet",87,"Puntos de sangre"],["Primrose Blossom Sachet",88,"Puntos de sangre"],["Sweet William Sachet",89,"Puntos de sangre"],["Airlock Doors",90,"Reino"],["Alien Flora",91,"Reino"],["Azarov's Key",92,"Reino"],["Beef Tallow Mixture",93,"Reino"],["Charred Wedding Photograph",94,"Reino"],["Crow's Eye",95,"Reino"],["Damaged Photo",96,"Reino"],["Grandma's Cookbook",97,"Reino"],["Hawkins National Laboratory I.D.",98,"Reino"],["Heart Locket",99,"Reino"],["Ichorous Loam",100,"Reino"],["Jigsaw Piece",101,"Reino"],["MacMillan's Phalanx Bone",102,"Reino"],["Mary’s Letter",103,"Reino"],["RPD Badge",104,"Reino"],["Shattered Bottle",105,"Reino"],["Shattered Glasses",106,"Reino"],["The Last Mask",107,"Reino"],["The Pied Piper",108,"Reino"],["VIP Wristband",109,"Reino"],["Yamaoka Family Crest",110,"Reino"],["Vigo's Jar of Salty Lips",111,"Suerte"],["Black Salt Statuette",112,"Suerte"],["Ivory Chalk Pouch",113,"Suerte"],["Cream Chalk Pouch",114,"Suerte"],["Salt Pouch",115,"Suerte"],["Chalk Pouch",116,"Suerte"],["Annotated Blueprint",117,"Generación del mapa"],["Bloodied Blueprint",118,"Generación del mapa"],["Sacrificial Ward",119,"Generación del mapa"],["Torn Blueprint",120,"Generación del mapa"],["Vigo’s Blueprint",121,"Generación del mapa"],["Murky Reagent",122,"Niebla"],["Hazy Reagent",123,"Niebla"],["Clear Reagent",124,"Niebla"],["Faint Reagent",125,"Niebla"],["Shiny Coin",126,"Cofres"],["Tarnished Coin",127,"Cofres"],["Petrified Oak",128,"Ganchos"],["Shroud of Separation",129,"Aparición"],["Shroud of Union",130,"Aparición"],["Vigo's Shroud",131,"Aparición"],["White Ward",132,"Protección"]];
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function pick(arr, n) {
+    var pool = arr.slice(), out = [];
+    while (out.length < n && pool.length) {
+      out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    }
+    return out;
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function sprite(idx) {
+    var s = el("div", "sp");
+    var col = idx % ICOLS, row = Math.floor(idx / ICOLS);
+    s.style.backgroundPosition = (col / (ICOLS - 1) * 100) + "% " + (row / (IROWS - 1) * 100) + "%";
+    return s;
+  }
+
+  function qIcon() {
+    var s = document.createElementNS(SVGNS, "svg");
+    s.setAttribute("class", "q");
+    var u = document.createElementNS(SVGNS, "use");
+    u.setAttribute("href", "#ico-q");
+    s.appendChild(u);
+    return s;
+  }
+
+  function showEmpty() {
+    var perks = document.getElementById("perks");
+    var addons = document.getElementById("addons");
+    perks.textContent = "";
+    addons.textContent = "";
+    for (var i = 1; i <= 4; i++) {
+      var p = el("div", "perk");
+      var t = el("div", "tile");
+      t.appendChild(qIcon());
+      p.appendChild(t);
+      p.appendChild(el("span", "caption", "Perk " + i));
+      perks.appendChild(p);
+    }
+    for (var j = 1; j <= 2; j++) {
+      var a = el("div", "addon");
+      a.appendChild(qIcon());
+      a.appendChild(el("span", "", "Accesorio " + j));
+      addons.appendChild(a);
+    }
+  }
+
+  function roll() {
+    var perks = document.getElementById("perks");
+    var addons = document.getElementById("addons");
+    perks.textContent = "";
+    addons.textContent = "";
+
+    pick(PERKS, 4).forEach(function (perk, i) {
+      var p = el("div", "perk pop");
+      p.style.animationDelay = (i * 50) + "ms";
+      var t = el("div", "tile");
+      var ic = el("div", "icon");
+      ic.setAttribute("role", "img");
+      ic.setAttribute("aria-label", perk[0]);
+      var col = perk[2] % COLS, row = Math.floor(perk[2] / COLS);
+      ic.style.backgroundPosition = (col / (COLS - 1) * 100) + "% " + (row / (ROWS - 1) * 100) + "%";
+      t.appendChild(ic);
+      p.appendChild(t);
+      p.appendChild(el("span", "perk-name", perk[0]));
+      p.appendChild(el("span", "perk-owner", perk[1]));
+      perks.appendChild(p);
+    });
+
+    var cat = pick(ITEMS, 1)[0];
+    var item = pick(cat.items, 1)[0];
+    var iconBox = document.getElementById("item-icon");
+    iconBox.textContent = "";
+    iconBox.appendChild(sprite(item[1]));
+    document.getElementById("item-title").textContent = item[0];
+    document.getElementById("item-sub").textContent = cat.tipo;
+
+    pick(cat.addons, 2).forEach(function (ad, i) {
+      var a = el("div", "addon pop");
+      a.style.animationDelay = (150 + i * 50) + "ms";
+      a.appendChild(sprite(ad[1]));
+      a.appendChild(el("span", "addon-name", ad[0]));
+      a.appendChild(el("span", "caption", "Accesorio " + (i + 1)));
+      addons.appendChild(a);
+    });
+
+    var off = pick(OFFERINGS, 1)[0];
+    var offBox = document.getElementById("off-icon");
+    offBox.textContent = "";
+    offBox.appendChild(sprite(off[1]));
+    document.getElementById("off-title").textContent = off[0];
+    document.getElementById("off-sub").textContent = off[2];
+  }
+
+  document.getElementById("roll").addEventListener("click", roll);
+  showEmpty();
+</script>
+
+</body>
+</html>
