@@ -491,31 +491,6 @@ function roll() {
   document.getElementById("off-title").textContent = off[0];
   document.getElementById("off-sub").textContent = off[2];
 }
-
-
-    var cat = pick(ITEMS, 1)[0];
-    var item = pick(cat.items, 1)[0];
-    var iconBox = document.getElementById("item-icon");
-    iconBox.textContent = "";
-    iconBox.appendChild(sprite(item[1]));
-    document.getElementById("item-title").textContent = item[0];
-    document.getElementById("item-sub").textContent = cat.tipo;
-
-    pick(cat.addons, 2).forEach(function (ad, i) {
-      var a = el("div", "addon pop");
-      a.style.animationDelay = (150 + i * 50) + "ms";
-      a.appendChild(sprite(ad[1]));
-      a.appendChild(el("span", "addon-name", ad[0]));
-      a.appendChild(el("span", "caption", "Accesorio " + (i + 1)));
-      addons.appendChild(a);
-    });
-
-    var off = pick(OFFERINGS, 1)[0];
-    var offBox = document.getElementById("off-icon");
-    offBox.textContent = "";
-    offBox.appendChild(sprite(off[1]));
-    document.getElementById("off-title").textContent = off[0];
-    document.getElementById("off-sub").textContent = off[2];
   }
 
 showEmpty();
