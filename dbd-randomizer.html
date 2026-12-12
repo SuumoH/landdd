@@ -518,8 +518,14 @@ function roll() {
     document.getElementById("off-sub").textContent = off[2];
   }
 
-  document.getElementById("roll").addEventListener("click", roll);
-  showEmpty();
+showEmpty();
+
+var catalogReady = loadCatalogs();
+
+document.getElementById("roll").addEventListener("click", async function () {
+  await catalogReady;
+  roll();
+});
 </script>
 
 </body>
