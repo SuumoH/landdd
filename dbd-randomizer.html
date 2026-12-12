@@ -418,27 +418,80 @@ async function loadCatalogs() {
     }
   }
 
-  function roll() {
-    var perks = document.getElementById("perks");
-    var addons = document.getElementById("addons");
-    perks.textContent = "";
-    addons.textContent = "";
 
-    pick(PERKS, 4).forEach(function (perk, i) {
-      var p = el("div", "perk pop");
-      p.style.animationDelay = (i * 50) + "ms";
-      var t = el("div", "tile");
-      var ic = el("div", "icon");
-      ic.setAttribute("role", "img");
-      ic.setAttribute("aria-label", perk[0]);
-      var col = perk[2] % COLS, row = Math.floor(perk[2] / COLS);
-      ic.style.backgroundPosition = (col / (COLS - 1) * 100) + "% " + (row / (ROWS - 1) * 100) + "%";
-      t.appendChild(ic);
-      p.appendChild(t);
-      p.appendChild(el("span", "perk-name", perk[0]));
-      p.appendChild(el("span", "perk-owner", perk[1]));
-      perks.appendChild(p);
-    });
+function roll() {
+  var perks = document.getElementById("perks");
+  var addons = document.getElementById("addons");
+
+  perks.textContent = "";
+  addons.textContent = "";
+
+  pick(PERKS, 4).forEach(function (perk, i) {
+    var p = el("div", "perk pop");
+    p.style.animationDelay = (i * 50) + "ms";
+
+    var tile = el("div", "tile");
+    tile.appendChild(makePerkIcon(perk));
+
+    p.appendChild(tile);
+    p.appendChild(el("span", "perk-name", perk[0]));
+    p.appendChild(el("span", "perk-owner", perk[1]));
+
+    perks.appendChild(p);
+  });
+
+  var cat = pick(ITEMS, 1)[0];
+  var item = pick(cat.items, 1)[0];
+
+  var iconBox = document.getElementById("item-icon");
+  iconBox.textContent = "";
+
+  iconBox.appendChild(
+    makeLoadoutIcon(
+      ITEM_ICONS[normalizeName(item[0])],
+      item[0],
+      item[1]
+    )
+  );
+
+  document.getElementById("item-title").textContent = item[0];
+  document.getElementById("item-sub").textContent = cat.tipo;
+
+  pick(cat.addons, 2).forEach(function (addon, i) {
+    var a = el("div", "addon pop");
+    a.style.animationDelay = (150 + i * 50) + "ms";
+
+    a.appendChild(
+      makeLoadoutIcon(
+        ADDON_ICONS[normalizeName(addon[0])],
+        addon[0],
+        addon[1]
+      )
+    );
+
+    a.appendChild(el("span", "addon-name", addon[0]));
+    a.appendChild(el("span", "caption", "Accesorio " + (i + 1)));
+
+    addons.appendChild(a);
+  });
+
+  var off = pick(OFFERINGS, 1)[0];
+
+  var offBox = document.getElementById("off-icon");
+  offBox.textContent = "";
+
+  offBox.appendChild(
+    makeLoadoutIcon(
+      OFFERING_ICONS[normalizeName(off[0])],
+      off[0],
+      off[1]
+    )
+  );
+
+  document.getElementById("off-title").textContent = off[0];
+  document.getElementById("off-sub").textContent = off[2];
+}
+
 
     var cat = pick(ITEMS, 1)[0];
     var item = pick(cat.items, 1)[0];
