@@ -494,10 +494,11 @@ function roll() {
 
 showEmpty();
 
-var catalogReady = loadCatalogs();
+// Cargar los catálogos en segundo plano.
+loadCatalogs();
 
-document.getElementById("roll").addEventListener("click", async function () {
-  await catalogReady;
+// El botón genera inmediatamente, sin esperar las descargas.
+document.getElementById("roll").addEventListener("click", function () {
   roll();
 });
 </script>
