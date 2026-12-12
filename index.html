@@ -291,7 +291,31 @@
 
 
 
+<script>
+(() => {
+  const main = document.querySelector(".main-content");
+  const openButton = document.getElementById("dbdRandomizerBtn");
+  const backButton = document.getElementById("dbdRandomizerBack");
+  const section = document.getElementById("dbdRandomizerSection");
 
+  if (!main || !openButton || !backButton || !section) return;
+
+  openButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    main.classList.add("dbd-view");
+    document.body.classList.add("dbd-mode");
+    section.classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  backButton.addEventListener("click", () => {
+    main.classList.remove("dbd-view");
+    document.body.classList.remove("dbd-mode");
+    section.classList.add("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+})();
+</script>
 
 
 
