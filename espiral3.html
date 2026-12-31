@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La espiral del cine oscuro</title>
+<meta name="claude:search" content="Biblioteca de cine en forma de espiral 3D hecha de hexágonos como un panal: terror, gore, ero guro, thriller, drama y ciencia ficción. Tiene ruleta de película al azar, buscador, conexiones entre películas y mini espirales de recomendaciones por género.">
+<style>
+body{margin:0;background:#030308;color:#e9e9f2;font:14px/1.45 system-ui,sans-serif}
+#view{position:relative;height:100vh;height:100dvh;min-height:520px;overflow:hidden;touch-action:none;cursor:grab}
+#view canvas{display:block}
+header,footer{position:absolute;left:12px;right:12px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none}
+header{top:10px}footer{bottom:10px}
+header>*,footer>*{pointer-events:auto}
+h1{font-size:18px;margin:0 8px 0 0}
+button,select,input,.file{background:rgba(20,18,32,.88);color:#eee;border:1px solid #403a58;border-radius:8px;padding:6px 11px;font:inherit}
+button{cursor:pointer}
+#ruleta{background:linear-gradient(90deg,#7b2ff7,#e0447c);border:0;font-weight:700}
+.panel{position:absolute;box-sizing:border-box;background:rgba(12,10,22,.94);border:1px solid #6a5f8f;border-radius:14px;padding:12px 14px;z-index:3;overflow:auto;cursor:auto;touch-action:pan-y}
+#tip{top:100px;width:290px;max-width:calc(100% - 24px);max-height:calc(100% - 180px)}
+#buscador{top:100px;left:12px;width:380px;max-width:calc(100% - 24px);max-height:calc(100% - 180px)}
+.panel b{display:block;font-size:17px}.panel p{margin:7px 0}.panel a{color:#8ecbff}
+.panel img{display:block;max-width:140px;margin:8px auto;border-radius:8px}
+.item{display:block;width:100%;text-align:left;margin:4px 0}
+small{display:block;color:#aaa6c0}
+details{width:100%}summary{cursor:pointer;width:max-content}
+#estado{position:absolute;left:12px;right:12px;bottom:110px;z-index:4;background:#fff;color:#111;border-radius:10px;padding:8px 12px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:699px){#tip{top:auto;bottom:100px;left:12px!important;right:12px!important;width:auto;max-height:32%}}
+#chip{position:absolute;z-index:3;pointer-events:none;background:#fff;color:#111;border-radius:8px;padding:3px 9px;font-weight:600;white-space:nowrap}
+#ayuda{position:absolute;left:50%;transform:translateX(-50%);bottom:100px;z-index:1;width:max-content;max-width:90%;text-align:center;background:rgba(20,18,32,.9);border-radius:20px;padding:6px 14px;pointer-events:none}
+button,select,input,.file{min-height:38px}
+@media (max-width:699px){h1{width:100%;font-size:15px}button,select{padding:5px 9px;font-size:13px}header{gap:5px}}
+@media (pointer:coarse){#bIn,#bOut{display:none}}
+@media (max-width:699px){#view.abierto footer,#view.abierto h1{display:none}#view.abierto #tip{bottom:10px;max-height:30%}}
+#trailer{position:absolute;left:12px;bottom:105px;width:min(380px,30vw);aspect-ratio:16/9;z-index:2;background:#000;border:1px solid #6a5f8f;border-radius:12px;overflow:hidden;cursor:auto;display:flex;align-items:center;justify-content:center;text-align:center}
+#trailer[hidden]{display:none}
+#trailer iframe{width:100%;height:100%;border:0}
+#trailer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+#trailer a{position:relative;color:#fff;font-weight:700;background:rgba(0,0,0,.75);border-radius:20px;padding:9px 16px;text-decoration:none}
+@media (max-width:699px){#trailer{left:12px;right:12px;width:auto;bottom:auto;top:100px}}
+</style>
+</head>
+<body>
+<div id="view" tabindex="0" aria-label="Espiral de películas. Flechas izquierda y derecha para recorrerla, arriba y abajo para inclinar.">
+<header>
+<h1>La espiral del cine oscuro</h1>
+<button id="ruleta">🎲 Película al azar</button>
+<button id="bBuscar" aria-expanded="false">🔎 Buscador</button>
+<button id="bLista">★ Mi lista</button>
+<select id="genre" aria-label="Género"></select>
+</header>
+<div id="tip" class="panel" hidden></div>
+<div id="chip" hidden></div>
+<div id="trailer" hidden></div>
+<div id="ayuda">Arrastrá para girar · Tocá una película para ver sus relaciones</div>
+<div id="buscador" class="panel" hidden>
+<form id="form"><input id="q" placeholder="Cualquier película" aria-label="Buscar cualquier película" style="width:65%"> <button>Buscar</button></form>
+<div id="res" aria-live="polite"></div>
+</div>
+<div id="estado" role="status" hidden></div>
+<div id="credito" hidden style="position:absolute;right:12px;bottom:6px;font-size:10px;color:#8a86a0;max-width:45%;text-align:right;pointer-events:none">This product uses the TMDB API but is not endorsed or certified by TMDB.</div>
+<footer>
+<button id="bPrev" aria-label="Anterior">◀</button>
+<button id="bNext" aria-label="Siguiente">▶</button>
+<button id="bPlay">Pausar</button>
+<button id="bCam" aria-pressed="false">Modo cámara</button>
+<button id="bIn" aria-label="Acercar">+</button>
+<button id="bOut" aria-label="Alejar">−</button>
+<button id="bReset">Reiniciar</button>
+<details><summary>Afiches</summary>
+<p><input id="key" type="password" placeholder="Clave de API de TMDB" aria-label="Clave de API de TMDB"> <button id="bTmdb">Traer afiches</button> <label class="file">Mis archivos <input type="file" id="file" accept="image/*" multiple></label></p>
+<p><button id="bExport">Preparar datos para mi web</button></p>
+<p id="credit" hidden>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+</details>
+</footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const DEFKEY='402ebdf0bec9d7e5efb990231a25afe0';
+const G=[['Gore y extremo','#a51d1d'],['Ero guro y transgresor','#a8245f'],['J-horror y sobrenatural','#4b2e83'],['Slasher y supervivencia','#b4520f'],['Terror psicológico','#1f5c4a'],['Thriller y suspenso','#1c4e80'],['Drama oscuro','#5a4632'],['Ciencia ficción y cyberpunk','#0f6b78'],['Fantasía y aventura','#7a6514']];
+// [género, título, año, director, país, sinopsis]
+const M=[
+[0,'Martyrs',2008,'Pascal Laugier','Francia / Canadá','Una joven busca a quienes la torturaron de niña; su amiga queda atrapada en algo mucho peor.'],
+[0,'Ichi the Killer',2001,'Takashi Miike','Japón','Un yakuza masoquista rastrea a un asesino frágil y manipulado.'],
+[0,'Saw',2004,'James Wan','EE. UU.','Dos hombres despiertan encadenados en un baño, parte del juego de Jigsaw.'],
+[0,'À l\'intérieur',2007,'Bustillo y Maury','Francia','Una embarazada es acechada en su casa por una mujer desconocida.'],
+[0,'Frontière(s)',2007,'Xavier Gens','Francia','Unos fugitivos caen en una posada manejada por una familia neonazi.'],
+[0,'Alta tensión',2003,'Alexandre Aja','Francia','Un fin de semana en el campo se vuelve una cacería.'],
+[0,'Braindead',1992,'Peter Jackson','Nueva Zelanda','Splatter desaforado: una mordida convierte al pueblo en zombis.'],
+[0,'Hellraiser',1987,'Clive Barker','Reino Unido','Una caja enigmática abre la puerta a los cenobitas.'],
+[1,'Nekromantik',1987,'Jörg Buttgereit','Alemania Occidental','Film underground sobre una pareja obsesionada con la muerte. Muy transgresor.'],
+[1,'Los perros no llevan pantalones',2019,'J-P Valkeapää','Finlandia','Un viudo encuentra en una dominatrix una forma de atravesar el duelo.'],
+[1,'La bestia ciega',1969,'Yasuzo Masumura','Japón','Un escultor ciego secuestra a una modelo y la encierra en su taller.'],
+[1,'Horrors of Malformed Men',1969,'Teruo Ishii','Japón','Un estudiante de medicina llega a una isla de pesadilla. Clásico ero guro.'],
+[1,'Strange Circus',2005,'Sion Sono','Japón','Una novelista y un relato familiar donde realidad y ficción se confunden.'],
+[1,'Visitor Q',2001,'Takashi Miike','Japón','Un extraño irrumpe en una familia completamente rota. Sátira muy incómoda.'],
+[1,'El imperio de los sentidos',1976,'Nagisa Oshima','Japón / Francia','Una pasión obsesiva basada en el caso real de Sada Abe.'],
+[2,'Onibaba',1964,'Kaneto Shindo','Japón','En el Japón en guerra, dos mujeres sobreviven entre los juncos hasta que aparece una máscara.'],
+[2,'Kwaidan',1964,'Masaki Kobayashi','Japón','Cuatro relatos de fantasmas de una belleza pictórica.'],
+[2,'Ringu',1998,'Hideo Nakata','Japón','Un video maldito mata a quien lo ve a los siete días.'],
+[2,'The Ring',2002,'Gore Verbinski','EE. UU.','La versión estadounidense del video maldito, con Naomi Watts.'],
+[2,'Pulse (Kairo)',2001,'Kiyoshi Kurosawa','Japón','Los muertos se filtran por internet y la soledad lo invade todo.'],
+[2,'Marebito',2004,'Takashi Shimizu','Japón','Un camarógrafo baja a los túneles de Tokio en busca del terror puro.'],
+[2,'Ju-on',2002,'Takashi Shimizu','Japón','Una casa transmite su maldición a todo el que entra.'],
+[2,'Noroi',2005,'Koji Shiraishi','Japón','Falso documental sobre una investigación paranormal que se hunde en lo oculto.'],
+[2,'REC',2007,'Balagueró y Plaza','España','Una periodista queda encerrada en un edificio con un brote infeccioso.'],
+[3,'La masacre de Texas',1974,'Tobe Hooper','EE. UU.','Cinco jóvenes se cruzan con la familia de Leatherface.'],
+[3,'Camino hacia el terror',2003,'Rob Schmidt','EE. UU.','Un desvío por el bosque termina en una cacería.'],
+[3,'The Hills Have Eyes',2006,'Alexandre Aja','EE. UU.','Una familia varada en el desierto es atacada.'],
+[3,'The Descent',2005,'Neil Marshall','Reino Unido','Seis amigas exploran una cueva que no está vacía.'],
+[4,'Audition',1999,'Takashi Miike','Japón','Un viudo organiza un falso casting para encontrar pareja.'],
+[4,'Cure',1997,'Kiyoshi Kurosawa','Japón','Un detective investiga crímenes idénticos cometidos por personas distintas.'],
+[4,'Angst',1983,'Gerald Kargl','Austria','Las horas de un asesino recién liberado, contadas desde su cabeza.'],
+[4,'Possession',1981,'Andrzej Zulawski','Francia / Alemania Occidental','Una separación que deriva en locura y algo monstruoso.'],
+[4,'Perfect Blue',1997,'Satoshi Kon','Japón','Una cantante pop convertida en actriz pierde el límite entre real y ficción.'],
+[4,'Eraserhead',1977,'David Lynch','EE. UU.','Paternidad como pesadilla industrial en blanco y negro.'],
+[4,'Henry: retrato de un asesino',1986,'John McNaughton','EE. UU.','Retrato frío y seco de un asesino errante.'],
+[5,'Pulp Fiction',1994,'Quentin Tarantino','EE. UU.','Matones, un boxeador y un maletín en historias cruzadas.'],
+[5,'Seven',1995,'David Fincher','EE. UU.','Dos detectives siguen a un asesino que usa los pecados capitales.'],
+[5,'8mm',1999,'Joel Schumacher','EE. UU.','Un detective investiga una filmación que parece un crimen real.'],
+[5,'Oldboy',2003,'Park Chan-wook','Corea del Sur','Tras 15 años encerrado sin saber por qué, un hombre busca venganza.'],
+[5,'Good Time',2017,'Josh y Benny Safdie','EE. UU.','Una noche frenética para sacar a su hermano del sistema.'],
+[5,'Uncut Gems',2019,'Josh y Benny Safdie','EE. UU.','Un joyero adicto a las apuestas lo arriesga todo.'],
+[5,'Memories of Murder',2003,'Bong Joon-ho','Corea del Sur','Policías superados por un asesino serial en los años 80.'],
+[5,'I Saw the Devil',2010,'Kim Jee-woon','Corea del Sur','Un agente convierte su venganza en un juego del gato y el ratón.'],
+[5,'El silencio de los inocentes',1991,'Jonathan Demme','EE. UU.','Una aprendiz del FBI consulta a Hannibal Lecter.'],
+[6,'Réquiem para un sueño',2000,'Darren Aronofsky','EE. UU.','Cuatro vidas arrastradas por la adicción.'],
+[6,'Love Exposure',2008,'Sion Sono','Japón','Religión, amor y perversión en una epopeya desbordada.'],
+[6,'Cold Fish',2010,'Sion Sono','Japón','Un tímido vendedor de peces queda bajo el dominio de un colega siniestro.'],
+[6,'Tokyo Fist',1995,'Shinya Tsukamoto','Japón','Celos, boxeo y cuerpos que se transforman a golpes.'],
+[6,'Bailarina en la oscuridad',2000,'Lars von Trier','Dinamarca','Una obrera que pierde la vista se refugia en los musicales.'],
+[6,'El cisne negro',2010,'Darren Aronofsky','EE. UU.','La perfección en el ballet empuja a una bailarina al borde.'],
+[7,'Alien, el octavo pasajero',1979,'Ridley Scott','Reino Unido / EE. UU.','La tripulación del Nostromo sube a bordo algo letal.'],
+[7,'2001: odisea del espacio',1968,'Stanley Kubrick','Reino Unido / EE. UU.','Del alba del hombre a Júpiter, con HAL 9000.'],
+[7,'12 monos',1995,'Terry Gilliam','EE. UU.','Un viajero del tiempo busca el origen de una plaga.'],
+[7,'Ghost in the Shell',1995,'Mamoru Oshii','Japón','Una agente cíborg persigue a un hacker y se pregunta qué es.'],
+[7,'Tetsuo',1989,'Shinya Tsukamoto','Japón','Un oficinista se va convirtiendo en metal.'],
+[7,'Akira',1988,'Katsuhiro Otomo','Japón','Neo-Tokio, motociclistas y un poder fuera de control.'],
+[7,'Videodrome',1983,'David Cronenberg','Canadá','Una señal de TV violenta altera mente y cuerpo.'],
+[7,'La cosa',1982,'John Carpenter','EE. UU.','En la Antártida, algo imita a cualquiera.'],
+[7,'Pacific Rim',2013,'Guillermo del Toro','EE. UU.','Robots gigantes contra monstruos surgidos del océano.'],
+[8,'El señor de los anillos: La comunidad del anillo',2001,'Peter Jackson','Nueva Zelanda / EE. UU.','Frodo parte a destruir el Anillo Único.'],
+[8,'El quinto elemento',1997,'Luc Besson','Francia','Un taxista del futuro protege a la clave para salvar la Tierra.'],
+[8,'El laberinto del fauno',2006,'Guillermo del Toro','España / México','Una niña en la posguerra entra en un mundo fantástico y cruel.']
+].sort((a,b)=>a[0]-b[0]);
+const EMO={"Martyrs": "🩸", "Ichi the Killer": "🗡️", "Saw": "🧩", "À l'intérieur": "🚪", "Frontière(s)": "🏚️", "Alta tensión": "🪓", "Braindead": "🧟", "Hellraiser": "📦", "Nekromantik": "💀", "Los perros no llevan pantalones": "🐕", "La bestia ciega": "🗿", "Horrors of Malformed Men": "🏝️", "Strange Circus": "🎪", "Visitor Q": "🏠", "El imperio de los sentidos": "🌹", "Onibaba": "👹", "Kwaidan": "👻", "Ringu": "📼", "The Ring": "📞", "Pulse (Kairo)": "💻", "Marebito": "📹", "Ju-on": "🏚️", "Noroi": "🔎", "REC": "🚨", "La masacre de Texas": "🪚", "Camino hacia el terror": "🌲", "The Hills Have Eyes": "🏜️", "The Descent": "🕳️", "Audition": "🪡", "Cure": "❌", "Angst": "🔪", "Possession": "🐙", "Perfect Blue": "🎤", "Eraserhead": "👶", "Henry: retrato de un asesino": "🚬", "Pulp Fiction": "💼", "Seven": "📦", "8mm": "🎞️", "Oldboy": "🔨", "Good Time": "🌃", "Uncut Gems": "💎", "Memories of Murder": "🚜", "I Saw the Devil": "😈", "El silencio de los inocentes": "🦋", "Réquiem para un sueño": "💉", "Love Exposure": "✝️", "Cold Fish": "🐟", "Tokyo Fist": "🥊", "Bailarina en la oscuridad": "🎵", "El cisne negro": "🦢", "Alien, el octavo pasajero": "🥚", "2001: odisea del espacio": "🛰️", "12 monos": "🐒", "Ghost in the Shell": "🤖", "Tetsuo": "🔩", "Akira": "🏍️", "Videodrome": "📺", "La cosa": "❄️", "Pacific Rim": "🦾", "El señor de los anillos: La comunidad del anillo": "💍", "El quinto elemento": "🔶", "El laberinto del fauno": "🌿"};
+const ORIG={"Los perros no llevan pantalones": "Dogs Don't Wear Pants", "La bestia ciega": "Blind Beast", "El imperio de los sentidos": "In the Realm of the Senses", "La masacre de Texas": "The Texas Chain Saw Massacre", "Camino hacia el terror": "Wrong Turn", "Henry: retrato de un asesino": "Henry: Portrait of a Serial Killer", "El silencio de los inocentes": "The Silence of the Lambs", "Réquiem para un sueño": "Requiem for a Dream", "Bailarina en la oscuridad": "Dancer in the Dark", "El cisne negro": "Black Swan", "Alien, el octavo pasajero": "Alien", "2001: odisea del espacio": "2001: A Space Odyssey", "12 monos": "Twelve Monkeys", "La cosa": "The Thing", "El señor de los anillos: La comunidad del anillo": "The Lord of the Rings: The Fellowship of the Ring", "El quinto elemento": "The Fifth Element", "El laberinto del fauno": "Pan's Labyrinth", "Alta tensión": "High Tension", "Pulse (Kairo)": "Pulse", "Seven": "Se7en"};
+const REL=[
+['Martyrs','Frontière(s)','Nuevo extremo francés'],['Martyrs','À l\'intérieur','Nuevo extremo francés'],['Alta tensión','À l\'intérieur','Nuevo extremo francés'],['Alta tensión','Frontière(s)','Nuevo extremo francés'],
+['Saw','Martyrs','Cautiverio y tortura'],['Saw','Seven','Asesino con un método moral'],['Braindead','El señor de los anillos: La comunidad del anillo','Mismo director'],
+['Ichi the Killer','Oldboy','Adaptaciones de manga, venganza'],['Hellraiser','Videodrome','Horror corporal'],
+['Nekromantik','Angst','Cine extremo en alemán'],['La bestia ciega','Horrors of Malformed Men','Ero guro japonés de 1969'],['Strange Circus','Perfect Blue','Identidad y realidad quebradas'],['Los perros no llevan pantalones','Audition','Duelo y dolor'],['El imperio de los sentidos','La bestia ciega','Obsesión erótica'],
+['Onibaba','Kwaidan','Fantasmas y Japón antiguo, 1964'],['Ringu','The Ring','Remake'],['Ringu','Pulse (Kairo)','Tecnología maldita'],['Ringu','Ju-on','Ola del J-horror'],['Noroi','REC','Cámara en mano'],['Marebito','Tetsuo','Shinya Tsukamoto actúa y dirige'],
+['La masacre de Texas','The Hills Have Eyes','Familias caníbales'],['La masacre de Texas','Camino hacia el terror','Cacería rural'],['Camino hacia el terror','The Hills Have Eyes','Cacería rural'],['The Descent','Alien, el octavo pasajero','Encierro y criatura'],
+['Cure','Seven','Detectives ante el mal'],['Cure','Memories of Murder','Investigación sin salida'],['Audition','Visitor Q','La familia según Miike'],['Perfect Blue','El cisne negro','La artista que se desdobla'],['Possession','El cisne negro','Derrumbe mental'],['Eraserhead','Tetsuo','Pesadilla industrial en blanco y negro'],['Henry: retrato de un asesino','Angst','Retrato desde el asesino'],
+['Seven','8mm','Guion de Andrew Kevin Walker'],['Seven','El silencio de los inocentes','Caza de asesinos seriales'],['I Saw the Devil','Oldboy','Venganza coreana'],['Memories of Murder','I Saw the Devil','Thriller coreano'],['Pulp Fiction','Good Time','Crimen nocturno'],
+['Love Exposure','Cold Fish','Sion Sono'],['Réquiem para un sueño','El cisne negro','Darren Aronofsky'],['Tokyo Fist','Tetsuo','Shinya Tsukamoto'],
+['Ghost in the Shell','Akira','Cyberpunk animado'],['Videodrome','Tetsuo','Carne y máquina'],['2001: odisea del espacio','Alien, el octavo pasajero','Terror y ciencia en el espacio'],['La cosa','Alien, el octavo pasajero','Criatura entre nosotros'],['12 monos','Akira','Futuros en ruinas'],['El quinto elemento','Ghost in the Shell','Ciudades del futuro'],['Pacific Rim','El laberinto del fauno','Guillermo del Toro'],['Pulse (Kairo)','Cure','Kiyoshi Kurosawa'],['Marebito','Ju-on','Takashi Shimizu']
+];
+// agregadas: género|título|año|director|país|sinopsis|icono|título original
+`0|Terrifier|2016|Damien Leone|EE. UU.|Un payaso mudo caza en la noche de Halloween.|🤡|
+0|Hostel|2005|Eli Roth|EE. UU.|Mochileros caen en un negocio de tortura en Europa del Este.|⛓️|
+0|Tokyo Gore Police|2008|Yoshihiro Nishimura|Japón|Splatter delirante con una policía privatizada y mutantes.|🔫|
+0|Crudo|2016|Julia Ducournau|Francia|Una estudiante de veterinaria descubre un apetito inesperado.|🥩|Raw
+0|Evil Dead II|1987|Sam Raimi|EE. UU.|Ash contra los muertos en una cabaña, entre horror y slapstick.|📕|
+1|Crash|1996|David Cronenberg|Canadá|Un grupo vincula el deseo con los choques de autos.|🚗|
+1|Tokyo Decadence|1992|Ryu Murakami|Japón|La vida solitaria de una trabajadora sexual en Tokio.|🌆|
+2|Suspiria|1977|Dario Argento|Italia|Una bailarina entra en una academia dominada por algo oculto.|🩰|
+2|El exorcista|1973|William Friedkin|EE. UU.|Una madre busca salvar a su hija poseída.|✝️|The Exorcist
+2|El resplandor|1980|Stanley Kubrick|Reino Unido / EE. UU.|Un hotel aislado empuja a un padre a la locura.|🪓|The Shining
+2|Hereditary|2018|Ari Aster|EE. UU.|Tras un duelo, una familia descubre una herencia siniestra.|🕯️|
+2|Dark Water|2002|Hideo Nakata|Japón|Una madre y su hija, una mancha de agua y una presencia.|💧|
+2|El lamento|2016|Na Hong-jin|Corea del Sur|Una plaga de violencia golpea un pueblo tras llegar un extraño.|🌧️|The Wailing
+2|It Follows|2014|David Robert Mitchell|EE. UU.|Una maldición que camina despacio y nunca se detiene.|🚶|
+3|Halloween|1978|John Carpenter|EE. UU.|Michael Myers vuelve a su pueblo una noche de brujas.|🎃|
+3|Scream|1996|Wes Craven|EE. UU.|Un asesino enmascarado juega con las reglas del terror.|📞|
+3|El hombre de mimbre|1973|Robin Hardy|Reino Unido|Un policía investiga una desaparición en una isla pagana.|🔥|The Wicker Man
+3|Midsommar|2019|Ari Aster|EE. UU. / Suecia|Un festival de verano a plena luz se vuelve pesadilla.|🌼|
+4|Repulsión|1965|Roman Polanski|Reino Unido|El encierro quiebra la mente de una joven.|🚪|Repulsion
+4|Psicosis|1960|Alfred Hitchcock|EE. UU.|Un motel apartado y un joven muy apegado a su madre.|🚿|Psycho
+4|Funny Games|1997|Michael Haneke|Austria|Dos jóvenes amables someten a una familia a un juego cruel.|🏌️|
+4|Mulholland Drive|2001|David Lynch|EE. UU.|Hollywood como un sueño que se descompone.|🔵|
+4|Anticristo|2009|Lars von Trier|Dinamarca|Una pareja en duelo se aísla en el bosque.|🦊|Antichrist
+5|Zodiac|2007|David Fincher|EE. UU.|La obsesión por identificar al asesino del Zodíaco.|♈|
+5|Taxi Driver|1976|Martin Scorsese|EE. UU.|Un taxista insomne se hunde en la violencia.|🚕|
+5|Nightcrawler|2014|Dan Gilroy|EE. UU.|Un hombre sin límites filma sucesos para la televisión.|🎥|Nightcrawler
+5|Lady Vengeance|2005|Park Chan-wook|Corea del Sur|Una mujer sale de prisión con un plan minucioso.|🕊️|
+5|Sympathy for Mr. Vengeance|2002|Park Chan-wook|Corea del Sur|Un secuestro desata una cadena de venganzas.|⚖️|
+5|Reservoir Dogs|1992|Quentin Tarantino|EE. UU.|Un robo que sale mal y la sospecha de un traidor.|🕶️|
+5|El secreto de sus ojos|2009|Juan José Campanella|Argentina|Un viejo caso que un hombre no puede cerrar.|👁️|
+6|Trainspotting|1996|Danny Boyle|Reino Unido|Amigos, adicción y ganas de escapar en Edimburgo.|🚽|
+6|Amores perros|2000|Alejandro G. Iñárritu|México|Un choque cruza tres historias brutales.|🐕|
+6|Melancolía|2011|Lars von Trier|Dinamarca|Dos hermanas ante un planeta que se acerca.|🌍|Melancholia
+6|Happiness|1998|Todd Solondz|EE. UU.|Soledades incómodas en los suburbios.|📞|
+6|Paris, Texas|1984|Wim Wenders|Alemania Occidental / Francia|Un hombre reaparece en el desierto y busca a su familia.|🏜️|
+7|Blade Runner|1982|Ridley Scott|EE. UU.|Un cazador de replicantes en una ciudad lluviosa.|☂️|
+7|Stalker|1979|Andrei Tarkovsky|URSS|Tres hombres cruzan la Zona en busca de un cuarto que cumple deseos.|🚂|
+7|La mosca|1986|David Cronenberg|EE. UU.|Un experimento transforma a un científico.|🪰|The Fly
+7|Paprika|2006|Satoshi Kon|Japón|Una máquina para entrar en los sueños se descontrola.|🎭|
+7|Under the Skin|2013|Jonathan Glazer|Reino Unido|Una presencia ajena recorre Escocia buscando hombres.|🌑|
+7|Matrix|1999|Lana y Lilly Wachowski|EE. UU.|Un hacker descubre que su realidad es simulada.|🕶️|The Matrix
+8|El viaje de Chihiro|2001|Hayao Miyazaki|Japón|Una niña trabaja en un balneario de espíritus.|🐉|Spirited Away
+8|El señor de los anillos: Las dos torres|2002|Peter Jackson|Nueva Zelanda / EE. UU.|La comunidad dividida enfrenta la guerra.|🗼|The Lord of the Rings: The Two Towers
+8|La princesa Mononoke|1997|Hayao Miyazaki|Japón|Un príncipe maldito entre el bosque y los hombres.|🐺|Princess Mononoke
+8|Dark City|1998|Alex Proyas|Australia / EE. UU.|Una ciudad sin sol que cambia cada noche.|🌃|`.split('\n').forEach(l=>{const [g,t,y,d,p,s,e,o]=l.split('|');M.push([+g,t,+y,d,p,s]);EMO[t]=e;if(o)ORIG[t]=o;});
+M.sort((a,b)=>a[0]-b[0]);
+REL.push(['Hereditary','Midsommar','Ari Aster'],['El resplandor','Repulsión','El encierro quiebra la mente'],['Psicosis','Halloween','Origen del slasher'],['Dark Water','Ringu','Hideo Nakata'],['La mosca','Tetsuo','Carne que muta'],['Crash','Videodrome','David Cronenberg'],['Paprika','Perfect Blue','Satoshi Kon'],['Lady Vengeance','Oldboy','Trilogía de la venganza'],['Sympathy for Mr. Vengeance','Oldboy','Trilogía de la venganza'],['Blade Runner','Ghost in the Shell','¿Qué es ser humano?'],['Matrix','Ghost in the Shell','Influencia cyberpunk'],['Suspiria','El cisne negro','Danza y horror'],['Funny Games','Martyrs','Violencia que interpela al público'],['Terrifier','Saw','Gore contemporáneo'],['Hostel','Saw','Terror de tortura'],['Anticristo','Possession','Pareja en descomposición'],['El viaje de Chihiro','El laberinto del fauno','Una niña en otro mundo'],['Stalker','2001: odisea del espacio','Ciencia ficción filosófica']);
+
+const $=id=>document.getElementById(id),view=$('view'),tip=$('tip'),chip=$('chip'),TAU=Math.PI*2;
+setTimeout(()=>$('ayuda').remove(),9000);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+const mod=(a,n)=>((a%n)+n)%n;
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const posters=new Map();
+// hexágonos: S radio, HH alto, CW paso de columna, C columnas por vuelta, ROWS alto de la banda
+const S=.75,HH=Math.sqrt(3)*S,CW=1.5*S,C=28,ROWS=3,R=C*CW/TAU,RISE=HH*(ROWS+1.15),STEP=RISE/C,DA=TAU/C,SHEAR=STEP/CW;
+function hexGeo(shear,depth){
+const sh=new THREE.Shape(),V=[...Array(6)].map((_,i)=>[Math.cos(i*TAU/6)*S*.9,Math.sin(i*TAU/6)*S*.9]),mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],sy=p=>[p[0],p[1]-shear*p[0]];
+V.forEach((v,i)=>{const a=sy(mix(v,V[(i+5)%6],.42)),c=sy(v),b=sy(mix(v,V[(i+1)%6],.42));i?sh.lineTo(...a):sh.moveTo(...a);sh.quadraticCurveTo(c[0],c[1],b[0],b[1]);});
+const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false});g.translate(0,0,-depth/2);
+const p=g.attributes.position,uv=g.attributes.uv,nz=g.attributes.normal;
+for(let i=0;i<p.count;i++){const back=nz.getZ(i)<-.5;uv.setXY(i,(back?-1:1)*p.getX(i)/(2*S)+.5,p.getY(i)/HH+.5);}
+return g;
+}
+const HEX=hexGeo(SHEAR,.14),FLAT=hexGeo(0,.14);
+function part(k){const g=new THREE.BufferGeometry(),gr=HEX.groups[k],src=HEX.index;for(const n in HEX.attributes){const a=HEX.attributes[n];g.setAttribute(n,new THREE.BufferAttribute(a.array.slice(gr.start*a.itemSize,(gr.start+gr.count)*a.itemSize),a.itemSize));}return g;}
+function paint(c,m,col){
+const x=c.getContext('2d'),w=c.width,h=c.height,im=posters.get(m[1]);
+x.clearRect(0,0,w,h);
+const g=x.createRadialGradient(w/2,h*.4,10,w/2,h/2,w*.6);g.addColorStop(0,col);g.addColorStop(1,'#0a0812');x.fillStyle=g;x.fillRect(0,0,w,h);
+if(im){const f=Math.max(w/im.width,h/im.height);x.drawImage(im,w/2-im.width*f/2,(h-im.height*f)*.3,im.width*f,im.height*f);}
+else{x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='92px sans-serif';x.fillText(EMO[m[1]]||'🎬',w/2,h*.34);
+x.font='bold 28px sans-serif';const L=[''];m[1].split(' ').forEach(t=>{const i=L.length-1,n=(L[i]+' '+t).trim();if(L[i]&&x.measureText(n).width>w*.72)L.push(t);else L[i]=n;});
+L.slice(0,3).forEach((l,i)=>x.fillText(l,w/2,h*.62+i*30,w*.8));x.font='20px sans-serif';x.fillText(m[2],w/2,h*.93);}
+}
+const TEX=new Map();
+function tex(m){ // solo para las mini espirales
+let t=TEX.get(m[1]);if(t)return t;
+const c=document.createElement('canvas');c.width=168;c.height=146;const t0=document.createElement('canvas');t0.width=336;t0.height=291;paint(t0,m,G[m[0]][1]);c.getContext('2d').drawImage(t0,0,0,168,146);
+t=new THREE.CanvasTexture(c);TEX.set(m[1],t);return t;
+}
+const COLS=10,ROWSA=12,CELL=[204,170],atlas=document.createElement('canvas');atlas.width=2048;atlas.height=2048;
+const tmp=document.createElement('canvas');tmp.width=336;tmp.height=291;
+let atlasTex;
+function drawCell(i){const m=M[i];paint(tmp,m,G[m[0]][1]);atlas.getContext('2d').drawImage(tmp,(i%COLS)*CELL[0],Math.floor(i/COLS)*CELL[1],CELL[0],CELL[1]);if(atlasTex)atlasTex.needsUpdate=true;}
+function repaint(m){const p=PT.get(m[1]);if(p){paintCase(p.image,m);p.needsUpdate=true;}const t=TEX.get(m[1]);if(t){const c=document.createElement('canvas');c.width=336;c.height=291;paint(c,m,G[m[0]][1]);t.image.getContext('2d').drawImage(c,0,0,168,146);t.needsUpdate=true;}drawCell(M.indexOf(m));}
+function softDot(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
+const DOT=softDot(),ADD=THREE.AdditiveBlending;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,300);scene.add(cam);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setClearColor(0x030308);ren.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(ren.domElement);
+function cloud(n,size,opacity){
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
+const p=new THREE.Points(g,new THREE.PointsMaterial({size,map:DOT,vertexColors:true,transparent:true,opacity,blending:ADD,depthWrite:false,depthTest:false}));p.frustumCulled=false;p.renderOrder=2;scene.add(p);return p;
+}
+// conexiones: niebla suave + filamentos + impulsos
+const NEB=cloud(900,1.5,.13),FIL=cloud(5200,.13,.75),PUL=cloud(300,.55,.95);
+const dust=cloud(1400,.12,.5);dust.material.depthTest=true;
+const seeds=Array.from({length:1400},()=>[Math.random()*TAU,(Math.random()-.5)*44,R+1+Math.random()*6]);
+seeds.forEach((s,i)=>{const c=new THREE.Color().setHSL(.6+Math.random()*.3,.7,.55);dust.geometry.attributes.color.setXYZ(i,c.r,c.g,c.b);});
+const group=new THREE.Group();scene.add(group);
+const net=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:ADD,depthWrite:false}));net.frustumCulled=false;scene.add(net);
+let pairs=[];
+class Core extends THREE.Curve{constructor(o){super();this.o=o;}getPoint(t,v=new THREE.Vector3()){const k=(t-.5)*9,a=k*TAU+this.o;return v.set(Math.cos(a)*R*.5,k*RISE,Math.sin(a)*R*.5);}}
+const core=new THREE.Group();scene.add(core);
+[[0,0x7b5cff],[Math.PI,0x28d7ff]].forEach(([o,col])=>{[[.07,.95],[.28,.12]].forEach(([r,op])=>core.add(new THREE.Mesh(new THREE.TubeGeometry(new Core(o),700,r,8),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:ADD,depthWrite:false}))));});
+let hexF=null,hexE=null,dirty=true,list=[],films=[],cols=0,filter=-1,sel=null,selS=null,near=new Set(),rel=new Map(),pinned=false,phase=0,spin=null,time=0;
+const WHITE=new THREE.Color(1,1,1);
+function build(){
+films=M.filter(m=>filter<0||m[0]===filter);const n=films.length;
+group.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});group.clear();
+cols=n*2*Math.ceil(236/(2*n));
+const hues=films.map(m=>new THREE.Color(G[m[0]][1]));
+const blend=films.map((_,i)=>{const c=new THREE.Color(0,0,0);for(let k=-5;k<=5;k++){const h=hues[mod(i+k,n)];c.r+=h.r/11;c.g+=h.g/11;c.b+=h.b/11;}return c.offsetHSL(0,.25,.14);});
+list=Array.from({length:cols*ROWS},(_,i)=>{const m=films[i%n];return{position:new THREE.Vector3(),visible:false,userData:{m,i,c:Math.floor(i/ROWS),r:i%ROWS,base:blend[i%n],x:0,f:1}};});
+if(!atlasTex){M.forEach((_,i)=>drawCell(i));atlasTex=new THREE.CanvasTexture(atlas);atlasTex.anisotropy=Math.min(4,ren.capabilities.getMaxAnisotropy());}
+const gf=part(0),ge=part(1),off=new Float32Array(list.length*2);
+list.forEach((s,i)=>{const k=M.indexOf(s.userData.m);off[i*2]=(k%COLS)*CELL[0]/2048;off[i*2+1]=1-(Math.floor(k/COLS)+1)*CELL[1]/2048;});
+gf.setAttribute('off',new THREE.InstancedBufferAttribute(off,2));
+const mf=new THREE.MeshBasicMaterial({map:atlasTex});
+mf.onBeforeCompile=sh=>{sh.vertexShader='attribute vec2 off;\n'+sh.vertexShader.replace('#include <uv_vertex>',`vUv=off+clamp(uv,0.,1.)*vec2(${(CELL[0]/2048).toFixed(6)},${(CELL[1]/2048).toFixed(6)});`);};
+hexF=new THREE.InstancedMesh(gf,mf,list.length);hexE=new THREE.InstancedMesh(ge,new THREE.MeshBasicMaterial(),list.length);
+[hexF,hexE].forEach(o=>{o.frustumCulled=false;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(o);});
+pairs=[];for(let i=0;i<list.length;i++){const c=Math.floor(i/ROWS),r=i%ROWS;if(r<ROWS-1)pairs.push([i,i+1]);const nx=(c+1)*ROWS;if(c+1<cols){pairs.push([i,nx+r]);const r2=r+((c&1)?1:-1);if(r2>=0&&r2<ROWS)pairs.push([i,nx+r2]);}}
+net.geometry.dispose();net.geometry=new THREE.BufferGeometry();['position','color'].forEach(k=>net.geometry.setAttribute(k,new THREE.BufferAttribute(new Float32Array(pairs.length*6),3)));
+clear();place();
+}
+const fade=y=>Math.max(0,Math.min(1,(21-Math.abs(y))/8));
+const dummy=new THREE.Object3D(),C1=new THREE.Color();
+function place(){
+const half=cols/2;
+list.forEach(s=>{
+const d=s.userData,x=d.x=mod(d.c+phase+half,cols)-half,a=x*DA;
+const y=x*STEP+(d.r-(ROWS-1)/2)*HH+(d.c&1)*HH/2-HH/4;
+const f=d.f=fade(y);
+s.position.set(R*Math.cos(a),y,R*Math.sin(a));s.visible=f>0;
+dummy.position.copy(s.position);dummy.rotation.set(0,Math.PI/2-a,0);dummy.scale.setScalar(f>0?(s===hot?1.3:1):0);dummy.updateMatrix();
+hexF.setMatrixAt(d.i,dummy.matrix);hexE.setMatrixAt(d.i,dummy.matrix);
+const light=f*(sel?.14:1);
+hexF.setColorAt(d.i,C1.copy(WHITE).multiplyScalar(light));hexE.setColorAt(d.i,C1.copy(d.base).multiplyScalar(s===hot?f*1.6:light));
+});
+[hexF,hexE].forEach(o=>{o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;});
+const np=net.geometry.attributes.position,nc=net.geometry.attributes.color;
+pairs.forEach(([i,j],q)=>{const A=list[i],B=list[j],on=A.userData.f>0&&B.userData.f>0&&Math.abs(A.userData.x-B.userData.x)<2;
+[A,on?B:A].forEach((t,k)=>{const v=t.position,c=t.userData.base,l=on?t.userData.f*(sel?.12:.75):0;np.setXYZ(q*2+k,v.x*.99,v.y,v.z*.99);nc.setXYZ(q*2+k,c.r*l,c.g*l,c.b*l);});});
+np.needsUpdate=nc.needsUpdate=true;
+core.rotation.y=-mod(phase*DA,TAU);
+const p=dust.geometry.attributes.position;
+seeds.forEach((s,i)=>{const a=s[0]+phase*DA*.4;p.setXYZ(i,Math.cos(a)*s[2],mod(s[1]+phase*STEP*.4+22,44)-22,Math.sin(a)*s[2]);});p.needsUpdate=true;
+}
+const PT=new Map();
+function paintCase(c,m){
+const x=c.getContext('2d'),col=G[m[0]][1],im=posters.get(m[1]);x.fillStyle='#07060d';x.fillRect(0,0,256,384);
+if(im){const f=Math.max(256/im.width,384/im.height);x.drawImage(im,128-im.width*f/2,192-im.height*f/2,im.width*f,im.height*f);}
+else{const g=x.createLinearGradient(0,0,0,384);g.addColorStop(0,col);g.addColorStop(1,'#07060d');x.fillStyle=g;x.fillRect(0,0,256,384);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='104px sans-serif';x.fillText(EMO[m[1]]||'🎬',128,140);
+x.font='bold 27px sans-serif';const L=[''];m[1].split(' ').forEach(t=>{const i=L.length-1,n=(L[i]+' '+t).trim();if(L[i]&&x.measureText(n).width>232)L.push(t);else L[i]=n;});L.slice(0,4).forEach((l,i)=>x.fillText(l,128,262+i*29,240));x.font='18px sans-serif';x.fillText(m[2],128,366);}
+x.strokeStyle='#cfe4ff';x.lineWidth=4;x.strokeRect(3,3,250,378);
+}
+function caseTex(m){let t=PT.get(m[1]);if(!t){const c=document.createElement('canvas');c.width=256;c.height=384;paintCase(c,m);t=new THREE.CanvasTexture(c);PT.set(m[1],t);}return t;}
+const menu=new THREE.Group();cam.add(menu);
+const CASE=new THREE.BoxGeometry(1,1.5,.16),orbs=[],halo=new THREE.Sprite(new THREE.SpriteMaterial({map:DOT,transparent:true,opacity:.55,blending:ADD,depthWrite:false,depthTest:false}));
+halo.renderOrder=3;halo.visible=false;cam.add(halo);
+for(let i=0;i<10;i++){const o=new THREE.Sprite(new THREE.SpriteMaterial({map:DOT,color:0x9fd8ff,transparent:true,blending:ADD,depthWrite:false,depthTest:false}));o.renderOrder=7;o.visible=false;cam.add(o);orbs.push(o);}
+let ringA=0,hover=null;
+function mkCase(m){
+const edge=new THREE.MeshBasicMaterial({color:G[m[0]][1],transparent:true,depthTest:false}),face=new THREE.MeshBasicMaterial({map:caseTex(m),transparent:true,depthTest:false});
+const s=new THREE.Mesh(CASE,[edge,edge,edge,edge,face,face]);s.userData={m};s.scale.setScalar(.01);menu.add(s);return s;
+}
+function emptyMenu(){menu.children.forEach(s=>s.material.forEach(x=>x.dispose()));menu.clear();hover=null;halo.visible=false;orbs.forEach(o=>o.visible=false);}
+function openMenu(m){
+const old=menu.children.find(s=>s.userData.m[1]===m[1]),from=old?old.position.clone():new THREE.Vector3(0,0,-22);
+emptyMenu();ringA=0;
+[m,...[...rel.keys()].slice(0,9).map(t=>M.find(x=>x[1]===t))].forEach((x,i)=>{const s=mkCase(x);s.position.copy(from);s.renderOrder=i?5:6;});
+halo.material.color.set(G[m[0]][1]).offsetHSL(0,.2,.2);halo.visible=true;orbs.forEach(o=>o.visible=true);
+}
+function animMenu(){
+if(!menu.children.length)return;
+const D=16,hh=D*Math.tan(20*Math.PI/180),hw=hh*cam.aspect,narrow=view.clientWidth<700;
+const free=narrow?0:310/view.clientWidth,vid=narrow||trailerBox.hidden?0:trailerBox.offsetWidth/view.clientWidth*.8,cx=hw*(vid-free),cy=narrow?-hh*.05:-hh*.04;
+const rx=Math.min(hw*(1-free-vid)*.76,hh*1.15),ry=hh*(narrow?.22:.6),big=Math.min(narrow?hh*.22:hh*.6,rx*1.1)/1.5,small=big*.45;
+const n=menu.children.length-1,target=new THREE.Vector3();
+menu.children.forEach((s,i)=>{
+let k=big;
+if(i){const a=ringA+(i-1)*TAU/n;target.set(cx+Math.sin(a)*rx,cy+Math.cos(a)*ry,-D);k=small*(s===hover?1.35:1);s.rotation.set(Math.sin(time*1.3+i)*.08,-Math.sin(a)*.45+Math.sin(time+i)*.18,0);}
+else{target.set(cx,cy+Math.sin(time*2)*.12,-D);s.rotation.set(0,Math.sin(time*1.1)*.42,0);}
+s.position.lerp(target,.13);s.scale.lerp(new THREE.Vector3(k,k,k),.14);
+});
+const c=menu.children[0];halo.position.copy(c.position);halo.position.z-=.3;halo.scale.setScalar(big*(3.4+Math.sin(time*3)*.25));
+orbs.forEach((o,i)=>{const a=time*1.7+i*TAU/orbs.length,r=big*(1+.08*Math.sin(time*2+i));o.position.set(c.position.x+Math.cos(a)*r,c.position.y+Math.sin(a*2)*r*.28+Math.sin(a)*r*.35,c.position.z+Math.sin(a)*r*.6);o.scale.setScalar(.22+.12*Math.sin(time*4+i));});
+}
+let drawn=true;
+function neurons(){
+if(!menu.children.length&&!drawn)return;drawn=menu.children.length>0;
+let f=0,n=0,u=0;
+const put=(cl,i,v,c,k)=>{cl.geometry.attributes.position.setXYZ(i,v.x,v.y,v.z);cl.geometry.attributes.color.setXYZ(i,c.r*k,c.g*k,c.b*k);};
+const link=(sa,sb,j,main)=>{
+const a=sa.getWorldPosition(new THREE.Vector3()),b=sb.getWorldPosition(new THREE.Vector3()),dist=a.distanceTo(b),mid=a.clone().add(b).multiplyScalar(.5);
+const side=new THREE.Vector3().subVectors(b,a).cross(cam.getWorldDirection(new THREE.Vector3())).normalize();mid.addScaledVector(side,(main?.9:1.4)*Math.sin(time*.8+j));
+const curve=new THREE.QuadraticBezierCurve3(a,mid,b),c1=new THREE.Color(G[sa.userData.m[0]][1]).offsetHSL(0,.3,.22),c2=new THREE.Color(G[sb.userData.m[0]][1]).offsetHSL(0,.3,.22);
+const at=(t,st)=>{const v=curve.getPoint(t),w=Math.sin(Math.PI*t)*(.06+st*.09);v.x+=Math.sin(t*dist*2+time*2+st*2.1+j)*w;v.y+=Math.cos(t*dist*1.7+time*1.7+st*4)*w;v.z+=Math.sin(t*dist*1.2-time+st)*w;return v;};
+const col=t=>c1.clone().lerp(c2,t).lerp(WHITE,.2);
+for(let st=0;st<(main?3:1);st++)for(let i=0;i<(main?170:90)&&f<5200;i++){const t=i/(main?169:89);put(FIL,f++,at(t,st),col(t),main?(st?.5:1):.35);}
+if(main){for(let i=0;i<80&&n<900;i++){const t=i/79;put(NEB,n++,at(t,1),col(t),1);}
+for(let k=0;k<3;k++){const head=(time*.45+k/3+j*.13)%1;for(let q=0;q<9&&u<300;q++){const t=Math.max(0,head-q*.014);put(PUL,u++,at(t,0),col(t),1-q/9);}}}
+};
+const [main,...others]=menu.children;
+if(main){cam.updateMatrixWorld();others.forEach((s,i)=>link(main,s,i,true));
+others.forEach((a,i)=>others.forEach((b,j)=>{if(j>i&&links(a.userData.m[1]).has(b.userData.m[1]))link(a,b,i+j,false);}));}
+[[FIL,f],[NEB,n],[PUL,u]].forEach(([cl,k])=>{cl.geometry.setDrawRange(0,k);cl.geometry.attributes.position.needsUpdate=true;cl.geometry.attributes.color.needsUpdate=true;});
+}
+const links=t=>{const out=new Map();REL.forEach(([a,b,why])=>{if(a===t)out.set(b,why);if(b===t)out.set(a,why);});const d=M.find(m=>m[1]===t)[3];M.forEach(m=>{if(m[1]!==t&&m[3]===d&&!out.has(m[1]))out.set(m[1],'Mismo director');});return out;};
+const nearest=(t,y)=>{let best=null,bd=1e9;list.forEach(s=>{if(s.userData.m[1]!==t)return;const d=Math.abs(s.userData.x*STEP-y);if(d<bd){bd=d;best=s;}});return best;};
+const info=new Map();
+let hot=null,dwell;
+function clear(){if(location.hash)try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}noTrailer();view.classList.remove('abierto');trail.length=0;chip.hidden=true;sel=selS=null;pinned=false;rel=new Map();tip.hidden=true;hot=null;clearTimeout(dwell);emptyMenu();}
+const imdb=(t,y)=>{const a=el('a','Ver ficha en IMDb');a.href='https://www.imdb.com/find/?q='+encodeURIComponent(t+' '+(y||''));a.target='_blank';a.rel='noopener';return a;};
+function card(m){
+const d=info.get(m[1]);tip.textContent='';tip.style.borderColor=G[m[0]][1];
+tip.append(el('b',m[1]),el('div',m[2]+' · '+m[3]),el('div',m[4]+' · '+G[m[0]][0]));
+if(posters.has(m[1])){const im=el('img');im.src=posters.get(m[1]).src;im.alt='Afiche de '+m[1];tip.append(im);}
+tip.append(el('p',d?.overview||m[5]));
+if(d?.vote)tip.append(el('div','Puntaje en TMDB: '+d.vote.toFixed(1)+' / 10'));
+if(d?.cast)tip.append(el('div','Elenco: '+d.cast));
+tip.append(mine(m),imdb(m[1],m[2]));
+if(rel.size)tip.append(el('p','Conectada con:'));
+rel.forEach((why,o)=>{const b=el('button',o,'item');b.append(el('small',why));b.onclick=()=>choose(M.find(x=>x[1]===o));tip.append(b);});
+const bar=el('div');bar.style.cssText='position:sticky;bottom:-12px;background:#0c0a16;padding:8px 0;display:flex;gap:6px';
+if(trail.length){const v=el('button','← Volver');v.onclick=()=>{const t=trail.pop();choose(M.find(x=>x[1]===t),true);};bar.append(v);}
+const x=el('button','Cerrar ✕');x.onclick=clear;bar.append(x);tip.append(bar);
+tip.style.left='auto';tip.style.right='12px';tip.hidden=false;tip.scrollTop=0;
+}
+const trail=[];
+function choose(m,back){
+if(sel&&sel!==m[1]&&!back)trail.push(sel);
+clearTimeout(dwell);chip.hidden=true;sel=m[1];pinned=true;rel=links(sel);try{history.replaceState(null,'','#'+slug(m[1]));}catch(e){}view.classList.add('abierto');card(m);openMenu(m);trailer(m);
+if(!info.has(m[1])&&apiKey())detail(m).then(()=>{if(sel===m[1])card(m);}).catch(()=>{});
+}
+// mueve la espiral hasta dejar una película al frente
+function go(t,turns=0){
+const m=M.find(x=>x[1]===t);if(filter>=0&&m[0]!==filter){filter=-1;$('genre').value=-1;build();}
+clear();$('buscador').hidden=true;
+const s=nearest(t,0),d=s.userData;
+yaw=Math.PI/2;const front=0;
+let delta=mod(front-(d.c+phase)+cols/2,cols)-cols/2;
+if(turns){delta=mod(delta,cols)-cols;if(delta>-2*C)delta-=cols;}
+spin={from:phase,delta,t:0,dur:turns?4.5:1.2,s};pitch=.12;tx=0;
+}
+$('ruleta').onclick=()=>{const pool=M.filter(m=>filter<0||m[0]===filter);go(pool[Math.floor(Math.random()*pool.length)][1],2);};
+// mini espirales del fondo
+const minis=new THREE.Group();cam.add(minis);let trending=[];
+function label(text){const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.font='bold 32px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,32,500);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));s.scale.set(12,1.5,1);return s;}
+function miniSpiral(items,title,color,genre){
+const g=new THREE.Group(),ring=new THREE.Group();
+for(let i=0;i<22;i++){const it=items[i%items.length],a=i*TAU/9;
+const s=new THREE.Mesh(FLAT,[new THREE.MeshBasicMaterial({map:it.map,color:0x999999}),new THREE.MeshBasicMaterial({color})]);
+s.position.set(Math.cos(a)*2.8,(i-11)*.36,Math.sin(a)*2.8);s.rotation.y=Math.PI/2-a;s.scale.set(1.15,1.15,1);s.userData={genre,film:it.film};ring.add(s);}
+const l=label(title);l.position.y=6;g.add(ring,l);g.userData.ring=ring;return g;
+}
+function disposeMinis(){minis.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if(o.isSprite)m.map.dispose();m.dispose();});});minis.clear();}
+function refreshMinis(){
+disposeMinis();
+const pool=G.map((_,i)=>i).filter(i=>i!==filter).sort(()=>Math.random()-.5);
+const byGenre=i=>miniSpiral(M.filter(m=>m[0]===i).sort(()=>Math.random()-.5).map(m=>({map:tex(m),film:null})),G[i][0],G[i][1],i);
+minis.add(byGenre(pool[0]),byGenre(pool[1]),trending.length?miniSpiral(trending,'En tendencia hoy (TMDB)','#e8b84a',null):byGenre(pool[2]));
+layoutMinis();
+}
+function layoutMinis(){
+const d=55,h=d*Math.tan(20*Math.PI/180),w=h*cam.aspect,small=cam.aspect<1;
+[[-.76,.38],[.76,-.4],[.76,.42]].forEach(([px,py],i)=>{const g=minis.children[i];if(!g)return;g.position.set(px*w,small?(i===1?-.62:.62)*h:py*h,-d);g.scale.setScalar(small?.6:1);g.rotation.x=.25;g.rotation.z=px<0?-.22:.22;g.visible=!small;});
+}
+setInterval(()=>{if(!document.hidden&&!sel)refreshMinis();},45000);
+// TMDB
+function apiKey(){return $('key').value.trim();}
+async function api(path,q=''){const r=await fetch('https://api.themoviedb.org/3/'+path+'?api_key='+encodeURIComponent(apiKey())+'&language=es-AR'+q);if(!r.ok)throw new Error(r.status===401?'clave rechazada':'error '+r.status);return r.json();}
+const load=(src,cors)=>new Promise((ok,no)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>no(new Error('imagen'));i.src=src;});
+const ids=new Map();
+async function hitFor(m){const h=(await api('search/movie','&query='+encodeURIComponent(ORIG[m[1]]||m[1].split(' (')[0])+'&year='+m[2])).results?.[0];if(h)ids.set(m[1],h.id);return h;}
+async function detail(m){
+if(!ids.has(m[1]))await hitFor(m);if(!ids.has(m[1]))return;
+const d=await api('movie/'+ids.get(m[1]),'&append_to_response=credits');
+info.set(m[1],{overview:d.overview,vote:d.vote_average,cast:d.credits?.cast?.slice(0,4).map(c=>c.name).join(', ')});
+}
+const trailerBox=$('trailer'),videos=new Map();
+function noTrailer(){trailerBox.textContent='';trailerBox.hidden=true;}
+function ytLink(text,url){const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener';return a;}
+async function trailer(m){
+noTrailer();const search='https://www.youtube.com/results?search_query='+encodeURIComponent((ORIG[m[1]]||m[1])+' '+m[2]+' trailer');
+trailerBox.hidden=false;trailerBox.append(ytLink('▶ Buscar tráiler en YouTube',search));
+try{
+if(!videos.has(m[1])){
+if(!apiKey())return;
+if(!ids.has(m[1]))await hitFor(m);if(!ids.has(m[1]))return;
+const r=(await api('movie/'+ids.get(m[1])+'/videos','&include_video_language=es,en,null')).results.filter(v=>v.site==='YouTube');
+const v=r.find(v=>v.type==='Trailer'&&v.iso_639_1==='es')||r.find(v=>v.type==='Trailer')||r.find(v=>v.type==='Teaser');
+videos.set(m[1],v?v.key:'');}
+const k=videos.get(m[1]);if(!k||sel!==m[1])return;
+trailerBox.textContent='';
+if(location.protocol.startsWith('http')){const f=el('iframe');f.title='Tráiler de '+m[1];f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.referrerPolicy='strict-origin-when-cross-origin';f.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(k)+'?autoplay=1&mute=1&playsinline=1&rel=0';trailerBox.append(f);}
+else{const im=el('img');im.alt='';im.src='https://i.ytimg.com/vi/'+encodeURIComponent(k)+'/hqdefault.jpg';trailerBox.append(im,ytLink('▶ Ver tráiler',('https://www.youtube.com/watch?v='+encodeURIComponent(k))));}
+}catch(e){}
+}
+let msgTimer;
+// Mi lista: se guarda en el navegador de cada visitante
+let lista={};try{lista=JSON.parse(localStorage.getItem('miLista'))||{};}catch(e){}
+function guardar(t,cambio){const v={...lista[t],...cambio};if(!v.vista&&!v.quiero&&!v.nota)delete lista[t];else lista[t]=v;try{localStorage.setItem('miLista',JSON.stringify(lista));}catch(e){say('Este navegador no deja guardar la lista.',4000);}}
+const slug=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function mine(m){
+const t=m[1],v=lista[t]||{},box=el('div');box.style.cssText='display:flex;flex-wrap:wrap;gap:5px;margin:8px 0';
+const add=(text,on,cambio,label)=>{const b=el('button',text);b.setAttribute('aria-pressed',!!on);if(label)b.setAttribute('aria-label',label);if(on)b.style.cssText='background:#f2d58a;color:#111';b.onclick=()=>{guardar(t,cambio);card(m);};box.append(b);};
+add('✓ La vi',v.vista,{vista:!v.vista});add('+ Quiero verla',v.quiero,{quiero:!v.quiero});
+for(let i=1;i<=5;i++)add(v.nota>=i?'★':'☆',false,{nota:v.nota===i?0:i},i+' estrellas');
+const c=el('button','🔗 Copiar enlace');c.onclick=async()=>{const u=location.href.split('#')[0]+'#'+slug(t);try{await navigator.clipboard.writeText(u);say('Enlace copiado',2500);}catch(e){say(u,8000);}};box.append(c);
+return box;
+}
+$('bLista').onclick=()=>{clear();const p=$('buscador');p.hidden=false;res.textContent='';
+const grupos=[['Quiero ver',v=>v.quiero],['Vistas',v=>v.vista],['Con puntaje',v=>v.nota]];
+grupos.forEach(([n,f])=>{const items=Object.entries(lista).filter(([,v])=>f(v));if(!items.length)return;res.append(el('p',n+' ('+items.length+')'));
+items.forEach(([t,v])=>{const m=M.find(m=>m[1]===t);if(!m)return;const b=el('button',t+(v.nota?' '+'★'.repeat(v.nota):''),'item');b.onclick=()=>go(t);res.append(b);});});
+if(!res.childElementCount)res.append(el('p','Todavía no marcaste ninguna película.'));};
+function desdeEnlace(h){if(typeof h!=='string')h=decodeURIComponent(location.hash.slice(1));const m=h&&M.find(m=>slug(m[1])===h);if(m&&sel!==m[1])go(m[1]);}
+// datos.json: carátulas, fichas y tráilers preparados de antemano, sin clave para el visitante
+async function datosWeb(){
+if(!location.protocol.startsWith('http'))return false;
+let d;try{const r=await fetch('datos.json');if(!r.ok)return false;d=await r.json();}catch(e){return false;}
+const queue=M.filter(m=>d[m[1]]);let ok=0;
+queue.forEach(m=>{const x=d[m[1]];info.set(m[1],x);videos.set(m[1],x.video||'');});
+const worker=async()=>{while(queue.length){const m=queue.shift(),p=d[m[1]].poster;if(!p)continue;try{posters.set(m[1],await load('https://image.tmdb.org/t/p/w342'+encodeURI(p),true));repaint(m);ok++;}catch(e){}}};
+await Promise.all(Array.from({length:6},worker));
+if(ok){$('credit').hidden=false;$('credito').hidden=false;}
+return true;
+}
+$('bExport').onclick=async()=>{
+if(!apiKey())return say('Pegá primero tu clave de TMDB.',4000);
+const out={},queue=M.slice();let n=0,fail=0;$('bExport').disabled=true;
+const worker=async()=>{while(queue.length){const m=queue.shift();try{
+const h=await hitFor(m);if(h){const x=await api('movie/'+h.id,'&append_to_response=credits,videos&include_video_language=es,en,null');
+const v=(x.videos?.results||[]).filter(v=>v.site==='YouTube');const t=v.find(v=>v.type==='Trailer'&&v.iso_639_1==='es')||v.find(v=>v.type==='Trailer')||v.find(v=>v.type==='Teaser');
+out[m[1]]={poster:x.poster_path,overview:x.overview,vote:x.vote_average,cast:x.credits?.cast?.slice(0,4).map(c=>c.name).join(', '),video:t?t.key:''};}else fail++;
+}catch(e){fail++;}say('Preparando '+(++n)+' de '+M.length+'…');}};
+await Promise.all(Array.from({length:4},worker));$('bExport').disabled=false;
+if(!Object.keys(out).length)return say('No se pudo conectar con TMDB. Abrí el archivo en Chrome y revisá la clave.',8000);
+const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='datos.json';document.body.append(a);a.click();a.remove();
+say('Se descargó datos.json con '+Object.keys(out).length+' películas'+(fail?' ('+fail+' sin datos)':'')+'.',10000);
+};
+function say(t,ms){$('estado').textContent=t;$('estado').hidden=false;clearTimeout(msgTimer);if(ms)msgTimer=setTimeout(()=>$('estado').hidden=true,ms);}
+async function posterFor(m){const h=await hitFor(m);if(!h?.poster_path)return false;posters.set(m[1],await load('https://image.tmdb.org/t/p/w342'+h.poster_path,true));repaint(m);return true;}
+let loading=false;
+async function traer(){
+if(!apiKey())return say('Pegá primero tu clave de TMDB en "Afiches".',5000);
+if(loading)return;loading=true;let ok=0,done=0,error='';
+const queue=M.slice();
+const worker=async()=>{while(queue.length&&!(error&&!ok&&done>5)){const m=queue.shift();try{if(await posterFor(m))ok++;}catch(e){error=e.message;}say('Cargando afiches: '+(++done)+' de '+M.length+' ('+ok+' encontrados)');}};
+await Promise.all(Array.from({length:5},worker));loading=false;
+if(!ok)return say('No se pudo conectar con TMDB ('+error+'). Dentro de Claude está bloqueado: descargá el archivo y abrilo en Chrome.');
+try{localStorage.setItem('tmdbKey',apiKey());}catch(e){}
+$('credit').hidden=false;$('credito').hidden=false;say('Afiches cargados: '+ok+' de '+M.length+'.',5000);
+try{const t=(await api('trending/movie/day')).results.filter(r=>r.poster_path).slice(0,11);
+trending=await Promise.all(t.map(async r=>{const im=await load('https://image.tmdb.org/t/p/w342'+r.poster_path,true);const c=document.createElement('canvas');c.width=336;c.height=291;const f=336/im.width;c.getContext('2d').drawImage(im,0,(291-im.height*f)*.3,336,im.height*f);return{map:new THREE.CanvasTexture(c),film:{id:r.id,title:r.title}};}));}catch(e){}
+refreshMinis();
+}
+$('bTmdb').onclick=traer;
+$('file').onchange=async e=>{let ok=0;for(const f of e.target.files){const n=norm(f.name.replace(/\.[^.]+$/,'')),m=M.find(m=>norm(m[1])===n),u=URL.createObjectURL(f);if(m)try{posters.set(m[1],await load(u));repaint(m);ok++;}catch(x){}URL.revokeObjectURL(u);}say('Afiches colocados: '+ok+' de '+e.target.files.length,5000);};
+// buscador universal (solo información)
+const res=$('res');
+function show(title,lines,link){res.textContent='';$('buscador').scrollTop=0;res.append(el('b',title));lines.filter(Boolean).forEach(l=>res.append(el('p',l)));if(link)res.append(link);}
+async function openTmdb(id,title){
+$('buscador').hidden=false;show(title,['Cargando…']);
+try{const d=await api('movie/'+id,'&append_to_response=credits');
+const dir=d.credits?.crew?.filter(c=>c.job==='Director').map(c=>c.name).join(', ');
+show(d.title,[d.original_title!==d.title&&'Título original: '+d.original_title,[d.release_date?.slice(0,4),d.runtime&&d.runtime+' min',d.genres?.map(g=>g.name).join(', ')].filter(Boolean).join(' · '),dir&&'Dirección: '+dir,d.credits?.cast?.length&&'Elenco: '+d.credits.cast.slice(0,6).map(c=>c.name).join(', '),d.vote_average&&'Puntaje en TMDB: '+d.vote_average.toFixed(1)+' / 10',d.overview],imdb(d.title,d.release_date?.slice(0,4)));
+}catch(e){show(title,['No se pudo traer la ficha ('+e.message+').']);}
+}
+$('q').oninput=()=>{const q=norm($('q').value);res.textContent='';if(q.length<2)return;M.filter(m=>norm(m[1]).includes(q)||norm(ORIG[m[1]]||'').includes(q)).slice(0,8).forEach(m=>{const b=el('button',m[1]+' ('+m[2]+')','item');b.onclick=()=>go(m[1]);res.append(b);});};
+$('form').onsubmit=async e=>{
+e.preventDefault();const q=$('q').value.trim();if(!q)return;
+res.textContent='';
+const local=M.filter(m=>norm(m[1]).includes(norm(q))||norm(ORIG[m[1]]||'').includes(norm(q))).slice(0,5);
+if(local.length){res.append(el('p','En la espiral:'));local.forEach(m=>{const b=el('button',m[1]+' ('+m[2]+')','item');b.onclick=()=>go(m[1]);res.append(b);});}
+const head=el('p','Buscando en todo el cine…');res.append(head);
+try{
+if(apiKey()){
+const r=(await api('search/movie','&query='+encodeURIComponent(q))).results.slice(0,12);
+head.textContent=r.length?'En TMDB:':'TMDB no encontró nada.';
+r.forEach(f=>{const b=el('button',f.title+(f.release_date?' ('+f.release_date.slice(0,4)+')':''),'item');b.onclick=()=>openTmdb(f.id,f.title);res.append(b);});
+}else{
+const r=await (await fetch('https://es.wikipedia.org/w/api.php?origin=*&format=json&action=query&generator=search&gsrlimit=8&gsrsearch='+encodeURIComponent(q+' película')+'&prop=extracts&exintro=1&explaintext=1&exlimit=8')).json();
+const pages=Object.values(r.query?.pages||{}).sort((a,b)=>a.index-b.index);
+head.textContent=pages.length?'En Wikipedia:':'Wikipedia no encontró nada.';
+pages.forEach(p=>{const b=el('button',p.title,'item');b.onclick=()=>{const a=el('a','Leer en Wikipedia');a.href='https://es.wikipedia.org/?curid='+p.pageid;a.target='_blank';a.rel='noopener';show(p.title,[(p.extract||'').slice(0,700)+((p.extract||'').length>700?'…':'')],a);};res.append(b);});
+}
+}catch(err){head.textContent='Dentro de Claude no se puede buscar en internet desde la página. Abrí el archivo en Chrome.';res.append(imdb(q));}
+};
+$('bBuscar').onclick=()=>{const b=$('buscador');b.hidden=!b.hidden;$('bBuscar').setAttribute('aria-expanded',!b.hidden);if(!b.hidden){clear();$('q').focus();}};
+// cámara y controles
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+function pick(e){
+const b=view.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;mouse.set(px/b.width*2-1,1-py/b.height*2);ray.setFromCamera(mouse,cam);
+const c=ray.intersectObjects(menu.children)[0];if(c)return{box:c.object};
+if(!sel){const h=ray.intersectObject(hexF)[0];if(h&&list[h.instanceId].userData.f>.4)return{s:list[h.instanceId]};}
+const meshes=[];minis.children.forEach(g=>{if(g.visible)meshes.push(...g.userData.ring.children);});
+const k=ray.intersectObjects(meshes)[0];return{mini:k?k.object.userData:null};
+}
+let yaw,pitch,dist,tx,ty,camMode=false,play=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('bPlay').textContent=play?'Pausar':'Reproducir';
+function home(){yaw=Math.PI/2;pitch=.12;dist=view.clientWidth<view.clientHeight?29:27;tx=0;ty=0;}
+let W=0,H=0,last=0,slow=.016,vel=0,ratio=Math.min(devicePixelRatio,1.75),lastMove=0;ren.setPixelRatio(ratio);
+function frame(now){
+const real=Math.min(.25,(now-last)/1000),dt=Math.min(.05,real);last=now;
+slow=slow*.95+real*.05;if(slow>.04&&ratio>1&&now>6000){ratio=1;ren.setPixelRatio(1);W=0;}
+const w=view.clientWidth,h=view.clientHeight;
+if(w!==W||h!==H){W=w;H=h;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();layoutMinis();}
+cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);
+cam.lookAt(0,0,0);cam.translateX(tx);cam.translateY(ty);
+if(play)time+=dt;
+if(spin){spin.t=Math.min(1,spin.t+real/spin.dur);phase=spin.from+spin.delta*(1-Math.pow(1-spin.t,4));}
+else if(Math.abs(vel)>.3&&!pts.size&&!sel){phase+=vel*dt;vel*=Math.pow(.05,dt);}
+else if(play&&!sel&&!hot&&!pts.size)phase-=dt*.45;
+const key=phase+'|'+(sel||'')+'|'+(hot?hot.userData.i:'')+'|'+cols+'|'+filter;
+if(key!==dirty){dirty=key;place();}
+if(spin&&spin.t===1){const s=spin.s;spin=null;place();if(s)choose(s.userData.m);}
+minis.visible=!sel;animMenu();neurons();
+if(play)minis.children.forEach((g,i)=>g.userData.ring.rotation.y+=dt*(i%2?-.25:.25));
+ren.render(scene,cam);requestAnimationFrame(frame);
+}
+const zoom=f=>dist=Math.min(60,Math.max(3,dist*f));
+// arrastrar de lado enrosca la espiral: sube o baja
+function turn(dx,dy){if(sel){ringA+=dx*.008;yaw-=dx*.003;}else if(camMode)yaw-=dx*.008;else{spin=null;phase-=dx*.045;const t=performance.now();vel=-dx*.045/Math.max(.016,(t-lastMove)/1000);vel=Math.max(-40,Math.min(40,vel));lastMove=t;}pitch=Math.min(1.55,Math.max(-1.55,pitch+dy*.007));}
+function pan(dx,dy){yaw-=dx*.008;ty+=dy*dist*.001;}
+const pts=new Map();let moved=0;
+const ui=e=>e.target!==ren.domElement;
+view.addEventListener('contextmenu',e=>e.preventDefault());
+view.addEventListener('pointerdown',e=>{if(ui(e))return;view.setPointerCapture(e.pointerId);if(!pts.size){moved=0;vel=0;}pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});});
+view.addEventListener('pointermove',e=>{
+const p=pts.get(e.pointerId);
+if(!p){if(e.pointerType==='mouse'&&!spin&&!ui(e)){const h=pick(e);hover=h.box||null;
+if(h.s!==(hot||undefined)){clearTimeout(dwell);hot=h.s||null;chip.hidden=true;if(hot){const m=hot.userData.m;chip.textContent=m[1]+' · '+m[2];chip.hidden=false;dwell=setTimeout(()=>{if(hot)choose(hot.userData.m)},900);}}
+if(!chip.hidden){const b=view.getBoundingClientRect();chip.style.left=Math.min(e.clientX-b.left+14,view.clientWidth-chip.offsetWidth-6)+'px';chip.style.top=(e.clientY-b.top+16)+'px';}
+view.style.cursor=h.s||h.box||h.mini?'pointer':'grab';}return;}
+const dx=e.clientX-p.x,dy=e.clientY-p.y;moved+=Math.abs(dx)+Math.abs(dy);
+if(moved>8){clearTimeout(dwell);hot=null;}
+if(pts.size===2){moved+=20;const o=[...pts].find(a=>a[0]!==e.pointerId)[1];const d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);pan(dx/2,dy/2);if(d1>0)zoom(d0/d1);}
+else if(p.b===2||e.shiftKey)pan(dx,dy);else turn(dx,dy);
+p.x=e.clientX;p.y=e.clientY;});
+view.addEventListener('pointerup',e=>{
+if(performance.now()-lastMove>90)vel=0;
+if(!pts.delete(e.pointerId)||moved>8)return;const h=pick(e);
+if(h.box){if(h.box.userData.m[1]!==sel)choose(h.box.userData.m);}
+else if(h.s){spin=null;choose(h.s.userData.m);}
+else if(h.mini){if(h.mini.film){clear();openTmdb(h.mini.film.id,h.mini.film.title);}else if(h.mini.genre!=null){clear();filter=h.mini.genre;$('genre').value=filter;build();refreshMinis();}}
+else clear();
+});
+view.addEventListener('pointerleave',()=>{if(!sel){clearTimeout(dwell);hot=null;chip.hidden=true;}});
+view.addEventListener('pointercancel',e=>pts.delete(e.pointerId));
+view.addEventListener('wheel',e=>{if(ui(e))return;e.preventDefault();zoom(e.deltaY>0?1.08:.92);},{passive:false});
+view.addEventListener('keydown',e=>{if(e.key==='Escape'){clear();$('buscador').hidden=true;return;}
+if(e.target.matches('input,select'))return;
+if(e.key==='r'){$('ruleta').click();return;}if(e.key==='/'){e.preventDefault();$('bBuscar').click();return;}if(e.target!==view)return;const m={ArrowLeft:[-25,0],ArrowRight:[25,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];if(m){e.preventDefault();turn(...m);}else if(e.key==='+')zoom(.9);else if(e.key==='-')zoom(1.1);});
+$('bPlay').onclick=()=>{play=!play;$('bPlay').textContent=play?'Pausar':'Reproducir';};
+const stepBy=d=>{if(sel){ringA+=d*.6;return;}spin={from:phase,delta:d*3,t:0,dur:.5,s:null};};
+$('bPrev').onclick=()=>stepBy(1);$('bNext').onclick=()=>stepBy(-1);
+$('bCam').onclick=()=>{camMode=!camMode;$('bCam').setAttribute('aria-pressed',camMode);$('bCam').textContent=camMode?'Modo espiral':'Modo cámara';};
+$('bIn').onclick=()=>zoom(.85);$('bOut').onclick=()=>zoom(1.18);$('bReset').onclick=()=>{clear();spin=null;home();};
+['Todos los géneros',...G.map(g=>g[0])].forEach((n,i)=>{const o=el('option',n);o.value=i-1;$('genre').append(o);});
+$('genre').onchange=e=>{filter=+e.target.value;spin=null;build();refreshMinis();};
+const inicial=decodeURIComponent(location.hash.slice(1));
+home();build();refreshMinis();requestAnimationFrame(frame);
+addEventListener('hashchange',desdeEnlace);desdeEnlace(inicial);
+datosWeb().then(hay=>{if(hay){if(sel)card(M.find(m=>m[1]===sel));return;}let saved='';try{saved=localStorage.getItem('tmdbKey')||'';}catch(e){}if(saved||DEFKEY){$('key').value=DEFKEY||saved;traer();}});
+</script>
+</body>
+</html>
